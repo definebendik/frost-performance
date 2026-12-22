@@ -25,6 +25,7 @@ export const programWeek = (p, today) =>
   p.startDate ? Math.floor(daysBetween(monday(p.startDate), monday(today)) / 7) + 1 : null;
 export const startForWeek = (week, today) => addDays(monday(today), -7 * (week - 1));
 export const weekType = (p, week) => {
+  if (p.ab === false) return 'A';
   const odd = p.oddWeek || 'A';
   return Math.abs(week) % 2 === 1 ? odd : (odd === 'A' ? 'B' : 'A');
 };
@@ -48,8 +49,10 @@ export function supersets(exercises) {
 // ---- Logg ----
 export const doneSets = (entry) => (entry.sets || []).filter((s) => s.done && s.reps > 0);
 export const e1rm = (kg, reps) => (kg > 0 && reps > 0 ? (reps === 1 ? kg : kg * (1 + reps / 30)) : 0);
+export const unitOf = (e) => e.unit || 'reps';
 export const setVolume = (s) => (s.kg || 0) * (s.reps || 0);
-export const logVolume = (log) => (log.entries || []).reduce((a, e) => a + doneSets(e).reduce((b, s) => b + setVolume(s), 0), 0);
+const entryVolume = (e) => (unitOf(e) === 'reps' ? doneSets(e).reduce((b, s) => b + setVolume(s), 0) : 0);
+export const logVolume = (log) => (log.entries || []).reduce((a, e) => a + entryVolume(e), 0);
 export const logSets = (log) => (log.entries || []).reduce((a, e) => a + doneSets(e).length, 0);
 const byTime = (a, b) => (a.date + (a.started || '')).localeCompare(b.date + (b.started || ''));
 
@@ -59,10 +62,11 @@ export function exerciseHistory(logs, ex, skipId) {
     .filter((l) => l.type === 'strength' && l.finished && l.id !== skipId)
     .sort(byTime)
     .flatMap((l) => l.entries.filter((e) => e.ex === ex && doneSets(e).length)
-      .map((e) => ({ date: l.date, deload: !!l.deload, session: l.name, logId: l.id, min: e.min, max: e.max, target: e.target, sets: doneSets(e) })));
+      .map((e) => ({ date: l.date, deload: !!l.deload, session: l.name, logId: l.id, min: e.min, max: e.max, target: e.target, unit: unitOf(e), sets: doneSets(e) })));
 }
 
 export function stats(h) {
+  if (unitOf(h) !== 'reps') return { top: Math.max(...h.sets.map((s) => s.kg || 0)), e1rm: 0, volume: 0, reps: Math.max(...h.sets.map((s) => s.reps)) };
   return {
     top: Math.max(...h.sets.map((s) => s.kg || 0)),
     e1rm: Math.max(...h.sets.map((s) => e1rm(s.kg || 0, s.reps))),
@@ -73,23 +77,25 @@ export function stats(h) {
 
 /**
  * Dobbel progresjon: øk reps innenfor området først, øk vekt når alle sett er på toppen.
- * Bruker siste økt med samme rep-område, ellers siste økt. Deload teller ikke.
+ * Bruker siste økt med samme rep-område, ellers siste økt. Deload teller ikke som grunnlag.
+ * I en deload-økt foreslås rundt 75 % av vanlig vekt.
  */
-export function suggest(history, { min, max, sets }, step = 2.5) {
-  const normal = history.filter((h) => !h.deload);
+export function suggest(history, { min, max, sets, unit = 'reps', deload = false }, step = 2.5, valueStep = 1) {
+  const normal = history.filter((h) => !h.deload && unitOf(h) === unit);
   if (!normal.length) return null;
   const same = normal.filter((h) => h.min === min && h.max === max);
   const last = (same.length ? same : normal).at(-1);
   const kg = Math.max(...last.sets.map((s) => s.kg || 0));
   const work = last.sets.filter((s) => (s.kg || 0) === kg);
   const reps = work.map((s) => s.reps);
+  if (deload) return { kind: 'deload', kg: kg ? Math.max(step, +(Math.round((kg * 0.75) / step) * step).toFixed(2)) : 0, reps: min, last };
   if (!same.length) return { kind: 'start', kg, reps: min, last };
   if (work.length >= Math.min(sets, last.target || sets) && reps.every((r) => r >= max)) {
     if (kg === 0) return { kind: 'harder', kg: 0, reps: max, last };
     return { kind: 'up', kg: +(kg + step).toFixed(2), reps: min, last };
   }
   const low = Math.min(...reps);
-  return { kind: low < min ? 'hold' : 'reps', kg, reps: low < min ? min : Math.min(max, low + 1), last };
+  return { kind: low < min ? 'hold' : 'reps', kg, reps: low < min ? min : Math.min(max, low + valueStep), last };
 }
 
 /** Rekorder satt i en økt, sammenlignet med alt som var logget før den. */
@@ -99,14 +105,15 @@ export function records(logs, log) {
   return log.entries.flatMap((e) => {
     if (seen.has(e.ex) || !doneSets(e).length) return [];
     seen.add(e.ex);
-    const prev = exerciseHistory(before, e.ex).map(stats);
+    const unit = unitOf(e);
+    const prev = exerciseHistory(before, e.ex).filter((h) => h.unit === unit).map(stats);
     if (!prev.length) return [];
-    const now = stats({ sets: log.entries.filter((x) => x.ex === e.ex).flatMap(doneSets) });
+    const now = stats({ unit, sets: log.entries.filter((x) => x.ex === e.ex && unitOf(x) === unit).flatMap(doneSets) });
     const top = Math.max(...prev.map((p) => p.top));
     const best = Math.max(...prev.map((p) => p.e1rm));
     if (now.top > top) return [{ ex: e.ex, kind: 'vekt', value: now.top }];
     if (now.e1rm > best + 0.05) return [{ ex: e.ex, kind: '1RM', value: now.e1rm }];
-    if (!now.top && now.reps > Math.max(...prev.map((p) => p.reps))) return [{ ex: e.ex, kind: 'reps', value: now.reps }];
+    if (!now.top && now.reps > Math.max(...prev.map((p) => p.reps))) return [{ ex: e.ex, kind: 'reps', unit, value: now.reps }];
     return [];
   });
 }
@@ -114,7 +121,7 @@ export function records(logs, log) {
 export function setsPerGroup(logs, from, to, groupOf) {
   const out = {};
   for (const l of logs) {
-    if (l.type !== 'strength' || !l.finished || l.date < from || l.date > to) continue;
+    if (l.type !== 'strength' || l.routine || !l.finished || l.date < from || l.date > to) continue;
     for (const e of l.entries) { const g = groupOf(e.ex); out[g] = (out[g] || 0) + doneSets(e).length; }
   }
   return Object.entries(out).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
@@ -123,11 +130,11 @@ export function setsPerGroup(logs, from, to, groupOf) {
 /** Lager en ny økt fra programmet. */
 export function newLog(program, session, today, deload) {
   return {
-    id: uid(), type: 'strength', programId: program.id, sessionId: session.id, name: session.name, color: session.color,
-    date: today, started: new Date().toISOString(), finished: null, week: programWeek(program, today), deload: !!deload, note: '',
+    id: uid(), type: 'strength', programId: program?.id || null, sessionId: session.id, name: session.name, color: session.color,
+    date: today, started: new Date().toISOString(), finished: null, week: program ? programWeek(program, today) : null, deload: !!(deload || session.deload), ...(session.routine ? { routine: true } : {}), ...(session.gentle ? { gentle: true } : {}), info: session.info || '', note: '',
     entries: session.exercises.map((e) => {
-      const n = deload ? deloadSets(e.sets) : e.sets;
-      return { id: uid(), ex: e.ex, ss: !!e.ss, min: e.min, max: e.max, target: n, sets: Array.from({ length: n }, () => ({ kg: null, reps: null, rir: null, done: false })) };
+      const n = deload && !session.deload ? deloadSets(e.sets) : e.sets; // en ferdig deload-økt er allerede kuttet
+      return { id: uid(), ex: e.ex, ss: !!e.ss, min: e.min, max: e.max, unit: unitOf(e), side: !!e.side, hint: e.note || '', target: n, sets: Array.from({ length: n }, () => ({ kg: null, reps: null, rir: null, done: false })) };
     }),
   };
 }

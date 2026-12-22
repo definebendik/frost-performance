@@ -82,6 +82,9 @@ label.chk { display: flex; align-items: center; gap: 10px; min-height: 44px; } .
 .prog .ph { background: var(--c); color: var(--t); padding: 8px 8px 8px 14px; display: flex; align-items: center; width: 100%; } .prog .ph h3 { font-size: 25px; flex: 1; }
 .prog li { list-style: none; display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line); } .prog li:first-child { border: 0; }
 .prog li .tag { font-size: 15px; padding: 4px 5px; min-width: 28px; } .prog li span:last-child { margin-left: auto; white-space: nowrap; font-weight: 500; }
+button.start { width: 100%; padding: 0 14px; border-top: 1px solid var(--line); color: var(--lime); }
+.prog li > span:nth-child(2) { flex: 1; }
+dialog .prog article, dialog details { background: var(--bg); }
 details { background: var(--panel); border-radius: 12px; margin-top: 8px; } summary { padding: 14px; font-weight: 600; cursor: pointer; } details > div { padding: 0 14px 14px; white-space: pre-line; } details .btn { margin-top: 12px; }
 
 .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; } .kpi b { display: block; font: 700 32px/1 var(--head); } .kpi span { font-size: 14px; color: var(--muted); }

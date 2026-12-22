@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
-import { LIBRARY, GROUPS, fase9 } from '../js/data.js';
+import { LIBRARY, GROUPS, UNITS, parse } from '../js/library.js';
+import { fase9 } from '../js/data.js';
+import { TEMPLATES, ROUTINES } from '../js/templates.js';
 
 const p = fase9();
 const log = (id, date, ex, sets, extra = {}) => ({ id, type: 'strength', date, started: date + 'T10:00', finished: 'x', name: 'T', entries: [{ ex, min: 6, max: 10, target: sets.length, sets: sets.map(([kg, reps]) => ({ kg, reps, done: true })) }], ...extra });
@@ -66,4 +68,38 @@ test('sikkerhetskopi valideres', () => {
   assert.throws(() => L.validateBackup({ foo: 1 }));
   assert.throws(() => L.validateBackup({ app: 'frost-performance', data: { programs: { x: {} } } }));
   assert.equal(L.validateBackup({ app: 'frost-performance', data: { programs: { 'fase-9': p } } }).length, 1);
+});
+
+test('alle maler og rutiner er gyldige', () => {
+  const ids = new Set(LIBRARY.map((e) => e.id));
+  assert.equal(new Set([...TEMPLATES, ...ROUTINES].map((t) => t.id)).size, TEMPLATES.length + ROUTINES.length);
+  const check = (s) => { for (const e of s.exercises) { assert.ok(ids.has(e.ex), e.ex); assert.ok(e.min <= e.max && e.sets > 0); assert.ok(UNITS[e.unit || 'reps']); } };
+  for (const t of TEMPLATES) {
+    t.sessions.forEach(check);
+    for (const w of ['A', 'B']) { assert.equal(t.schedule[w].length, 7, t.id); for (const d of t.schedule[w]) if (d.type === 'session') assert.ok(t.sessions.some((s) => s.id === d.id), t.id + d.id); }
+    assert.doesNotThrow(() => L.validateBackup({ app: 'frost-performance', data: { programs: { [t.id]: t } } }));
+  }
+  ROUTINES.forEach(check);
+});
+test('kortform for øvelser', () => {
+  assert.throws(() => parse('x', 'finnes-ikke 3x10'));
+  const [a, b] = parse('x', 'planke 3x30-45\n+copenhagen-plank 2x20 side | rolig');
+  assert.deepEqual([a.unit, a.max, a.ss], ['sec', 45, false]); assert.deepEqual([b.side, b.ss, b.note, b.max], [true, true, 'rolig', 20]);
+});
+test('tid og distanse gir ikke volum eller 1RM, og blandes ikke med reps', () => {
+  const l = log('a', '2026-01-01', 'x', [[20, 40], [20, 45]]); l.entries[0].unit = 'm'; l.entries[0].min = 30; l.entries[0].max = 45;
+  assert.equal(L.logVolume(l), 0);
+  const h = L.exerciseHistory([l], 'x'); assert.equal(L.stats(h[0]).e1rm, 0);
+  assert.equal(L.suggest(h, { min: 30, max: 45, sets: 2 }), null);
+  const s = L.suggest(h, { min: 30, max: 45, sets: 2, unit: 'm' }, 2, 5); assert.deepEqual([s.kind, s.reps], ['reps', 45]);
+});
+test('deload foreslår rundt 75 % av siste vanlige vekt', () => {
+  const h = L.exerciseHistory([log('a', '2026-01-01', 'x', [[60, 8]])], 'x');
+  const s = L.suggest(h, { min: 8, max: 10, sets: 1, deload: true }, 2.5); assert.deepEqual([s.kind, s.kg], ['deload', 45]);
+  const d = TEMPLATES.find((t) => t.id === 'deload').sessions[0]; const l = L.newLog(null, d, '2026-01-01', false);
+  assert.equal(l.deload, true); assert.equal(l.entries[0].sets.length, 3);
+});
+test('programmer uten A/B har lik uke, og rutiner teller ikke i ukesvolum', () => {
+  assert.equal(L.weekType({ ab: false, oddWeek: 'A' }, 2), 'A');
+  assert.deepEqual(L.setsPerGroup([log('a', '2026-01-01', 'x', [[1, 8]], { routine: true })], '2026-01-01', '2026-01-07', () => 'g'), []);
 });

@@ -1,65 +1,7 @@
-// Øvelsesbibliotek og startprogram (Fase 9).
+// Startprogrammet: Fase 9.
+import { GROUPS, LIBRARY } from './library.js';
 
-export const GROUPS = ['Bryst', 'Rygg', 'Skuldre', 'Biceps', 'Triceps', 'Lår', 'Bakside', 'Sete', 'Legger', 'Kjerne'];
-
-// [id, navn, muskelgruppe, vektøkning i kg når alle sett er på toppen av rep-området]
-export const LIBRARY = [
-  ['skra-hantelpress', 'Skrå hantelpress', 'Bryst', 2],
-  ['brystpress-maskin', 'Brystpress (maskin)', 'Bryst', 2.5],
-  ['skra-brystpress', 'Skrå brystpress (maskin)', 'Bryst', 2.5],
-  ['kabel-fly', 'Kabel-fly', 'Bryst', 2.5],
-  ['kabel-fly-lav-hoy', 'Kabel-fly (lav–høy)', 'Bryst', 2.5],
-  ['benkpress', 'Benkpress', 'Bryst', 2.5],
-  ['skra-benkpress', 'Skrå benkpress', 'Bryst', 2.5],
-  ['hantelpress', 'Hantelpress', 'Bryst', 2],
-  ['pec-deck', 'Pec deck', 'Bryst', 2.5],
-  ['dips', 'Dips', 'Bryst', 2.5],
-  ['push-up', 'Push-up', 'Bryst', 2.5],
-  ['bryststottet-roing', 'Bryststøttet roing', 'Rygg', 2.5],
-  ['nedtrekk-noytralt', 'Nedtrekk (nøytralt)', 'Rygg', 2.5],
-  ['nedtrekk-bredt', 'Nedtrekk (bredt)', 'Rygg', 2.5],
-  ['kabelroing', 'Kabelroing', 'Rygg', 2.5],
-  ['enarms-kabelroing', 'Enarms kabelroing', 'Rygg', 2.5],
-  ['enarms-hantelroing', 'Enarms hantelroing', 'Rygg', 2],
-  ['straight-arm-pulldown', 'Straight-arm pulldown', 'Rygg', 2.5],
-  ['pull-up', 'Pull-up', 'Rygg', 2.5],
-  ['chin-up', 'Chin-up', 'Rygg', 2.5],
-  ['stangroing', 'Stangroing', 'Rygg', 2.5],
-  ['markloft', 'Markløft', 'Rygg', 5],
-  ['kabel-sidehev', 'Kabel sidehev', 'Skuldre', 1.25],
-  ['hantel-sidehev', 'Hantel sidehev', 'Skuldre', 1],
-  ['reverse-pec-deck', 'Reverse pec deck', 'Skuldre', 2.5],
-  ['face-pull', 'Face pull', 'Skuldre', 2.5],
-  ['sittende-skulderpress', 'Sittende skulderpress', 'Skuldre', 2],
-  ['militaerpress', 'Militærpress', 'Skuldre', 2.5],
-  ['kabelcurl', 'Kabelcurl', 'Biceps', 2.5],
-  ['hantelcurl', 'Hantelcurl', 'Biceps', 1],
-  ['preacher-curl', 'Preacher curl', 'Biceps', 2.5],
-  ['hammercurl', 'Hammercurl', 'Biceps', 1],
-  ['triceps-pushdown', 'Triceps pushdown', 'Triceps', 2.5],
-  ['triceps-overhead', 'Triceps overhead', 'Triceps', 2.5],
-  ['skullcrusher', 'Skullcrusher', 'Triceps', 2.5],
-  ['belt-squat', 'Belt squat', 'Lår', 5],
-  ['sissy-squat', 'Sissy squat', 'Lår', 2.5],
-  ['leg-extension', 'Leg extension', 'Lår', 2.5],
-  ['knebøy', 'Knebøy', 'Lår', 2.5],
-  ['hack-squat', 'Hack squat', 'Lår', 5],
-  ['beinpress', 'Beinpress', 'Lår', 5],
-  ['bulgarsk-utfall', 'Bulgarsk utfall', 'Lår', 2],
-  ['sittende-larcurl', 'Sittende lårcurl', 'Bakside', 2.5],
-  ['liggende-larcurl', 'Liggende lårcurl', 'Bakside', 2.5],
-  ['rumensk-hantelmark', 'Rumensk hantelmark', 'Bakside', 2],
-  ['rumensk-markloft', 'Rumensk markløft', 'Bakside', 5],
-  ['rygghev', 'Rygghev', 'Bakside', 2.5],
-  ['hip-thrust', 'Hip thrust', 'Sete', 5],
-  ['kabel-kickback', 'Kabel kickback', 'Sete', 2.5],
-  ['sittende-tahev', 'Sittende tåhev', 'Legger', 2.5],
-  ['staende-tahev', 'Stående tåhev', 'Legger', 5],
-  ['cable-crunch', 'Cable crunch', 'Kjerne', 2.5],
-  ['hengende-kneloft', 'Hengende kneløft', 'Kjerne', 1],
-  ['ab-wheel', 'Ab wheel', 'Kjerne', 1],
-  ['planke', 'Planke', 'Kjerne', 2.5],
-].map(([id, name, group, step]) => ({ id: id.replace(/ø/g, 'o'), name, group, step }));
+export { GROUPS, LIBRARY };
 
 // '+' foran = supersett med øvelsen over.
 const ses = (id, name, color, rows) => ({
