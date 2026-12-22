@@ -1,6 +1,6 @@
 # Frost Performance
 
-**Versjon 0.2 beta.** Se [CHANGELOG.md](CHANGELOG.md) for endringer.
+**Versjon 0.3 beta.** Se [CHANGELOG.md](CHANGELOG.md) for endringer.
 
 Personlig treningsapp på norsk, laget for mobilen i gymmet. Ingen abonnement, ingen byggesteg og ingen avhengigheter.
 

@@ -140,3 +140,4 @@ a.btn { text-decoration: none; color: var(--ink); } a.btn.main { color: var(--on
 .sets i.next { background: var(--lime); color: var(--on); border-radius: 7px; text-align: center; margin: 0 -3px; padding: 4px 0; }
 .prog li { padding: 0; } .prog li > button { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 7px 14px; } .prog li > button > span:nth-child(2) { flex: 1; } .prog li.muted { padding: 12px 14px; }
 @media (min-width: 700px) { .hero.art .stage { right: calc(50% - 390px); width: 400px; max-width: none; height: 330px; top: 24px; } .hero.art .wrap { min-height: 440px; } }
+.hero.art .bar { fill: #fff; opacity: .08; } .hero.art .bottom .btn.alt { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .4); }

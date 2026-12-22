@@ -136,7 +136,7 @@ export function personal(x) {
     pfDrop: (d) => edit((p) => p[d.k].splice(+d.i, 1), true),
     pfLift: () => pickExercise('Hvilken øvelse?', (ex) => edit((p) => { if (!p.lifts.some((l) => l.ex === ex)) p.lifts.push({ ex, kg: null, reps: null }); }, true)),
     pfAvoid: () => pickExercise('Unngå øvelse', (ex) => edit((p) => { if (!p.avoid.includes(ex)) p.avoid.push(ex); }, true)),
-    pfSkip: () => { put({ ...(get('app') || {}), id: 'app', skipProfile: true }); ui.sub = null; render(); toast('Du finner profilen under Program'); },
+    pfSkip: () => { put({ ...(get('app') || {}), id: 'app', skipProfile: true }); ui.sub = null; render(); if (program()) toast('Du finner profilen under Program'); },
     pfDone: () => {
       const d = draft(), bad = Object.keys(P.validate(d)); if (bad.length) { ui.tried = true; return setStep(Math.min(...bad.map((k) => FIELD_STEP[k]))); }
       const p = { ...d, id: 'profil' }, pl = plan(), today = L.iso(); put(p); store.remove('settings', 'profil-utkast');

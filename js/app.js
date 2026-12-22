@@ -1,5 +1,4 @@
 import { LIBRARY, GROUPS, UNITS } from './library.js';
-import { fase9 } from './data.js';
 import { TEMPLATES, ROUTINES } from './templates.js';
 import * as L from './logic.js';
 import { Store } from './store.js';
@@ -94,8 +93,8 @@ function sync() {
 
 function startView() {
   if (!store.ready) return `<div class="wrap"><p class="empty">${ui.slow ? 'Får ikke kontakt med lagringen akkurat nå. Sjekk nettet. Appen fortsetter å prøve av seg selv.' : 'Henter programmet ditt …'}</p></div>`;
-  return `<div class="hero green">${BAR}<div class="wrap"><h1>Klar for første økt</h1><p>Start med Fase 9 ferdig utfylt, velg et av de andre programmene dine, eller bygg et nytt fra bunnen.</p><div class="bottom row wrapd"><button class="btn" data-a="seed">Legg inn Fase 9</button><button class="btn alt" data-a="templates">Velg program</button></div></div></div>
-  <div class="wrap"><section class="grid2"><button class="btn" data-a="newProgram">Tomt program</button><button class="btn" data-a="import">Hent sikkerhetskopi</button></section></div>`;
+  return `<div class="hero green art"><div class="stage">${fig('goblet-squat', true)}</div><div class="wrap"><p>Velkommen</p><h1 class="long">Få din egen treningsplan</h1><p>Svar på noen spørsmål, så lager appen faser, økter og måltider for deg.</p><div class="bottom" style="padding-top:24px"><button class="btn wide" data-a="profile">Lag min plan</button></div></div></div>
+  <div class="wrap"><section><h2>Eller start med noe ferdig</h2><div class="list"><button class="item" data-a="templates"><span class="grow"><b style="font-weight:600">Velg et program</b><br><span class="muted small">14 ferdige programmer du kan endre</span></span></button><button class="item" data-a="newProgram"><span class="grow"><b style="font-weight:600">Bygg ditt eget</b><br><span class="muted small">Start med et tomt program</span></span></button><button class="item" data-a="import"><span class="grow"><b style="font-weight:600">Hent sikkerhetskopi</b><br><span class="muted small">Fortsett med data fra en annen enhet</span></span></button></div></section><button class="textbtn" style="margin-top:16px" data-a="version">Versjon ${VERSION} ${STAGE}</button></div>`;
 }
 
 function homeView(p) {
@@ -105,7 +104,7 @@ function homeView(p) {
   const sDone = (id) => inWeek.find((l) => l.sessionId === id && l.programId === p.id);
   const plan = p.schedule[type][d], ses = plan.type === 'session' && p.sessions.find((s) => s.id === plan.id);
   const where = w === null ? DAYS_LONG[d] : `${DAYS_LONG[d]}, uke ${w} av ${p.weeks}${L.isDeload(p, w) ? ' (deload)' : ''}`;
-  const hero = (c, h, text, btns, art = '', extra = '') => `<div class="hero ${c} ${art ? 'art' : ''}">${art ? `<div class="stage">${art}</div>` : BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p>${extra}<div class="bottom row wrapd">${btns}</div></div></div>`;
+  const hero = (c, h, text, btns, art = '', extra = '') => `<div class="hero ${c} art">${art ? `<div class="stage">${art}</div>` : BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p>${extra}<div class="bottom row wrapd">${btns}</div></div></div>`;
   const facts = (...x) => `<dl class="facts">${x.map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`, groups = (es) => [...new Set(es.map((e) => exOf(e.ex).group))].slice(0, 3).join(', ');
   const lead = (es) => { const e = es.find((x) => hasFigure(x.ex)); return e ? fig(e.ex, true) : ''; };
   let top;
@@ -113,13 +112,13 @@ function homeView(p) {
   else if (w !== null && w > p.weeks && me.phaseEnd(p)) { const e = me.phaseEnd(p); top = hero('green', 'Fasen er ferdig', esc(e.text), e.btn); }
   else if (w !== null && w > p.weeks) top = hero('green', `${p.name} er ferdig`, `Du har vært gjennom alle ${p.weeks} ukene. Lag neste fase som en kopi, og juster den.`, `<button class="btn" data-a="copyProgram">Lag neste fase</button><button class="btn alt" data-a="programSettings">Endre uke</button>`);
   else if (w !== null && w < 1) top = hero('grey', p.name, `Starter ${date(L.monday(p.startDate), { weekday: 'long', day: 'numeric', month: 'long' })}.`, `<button class="btn" data-a="programSettings">Endre startuke</button>`);
-  else if (ses && sDone(ses.id)) top = hero('grey', `${ses.name} er gjort`, `${L.logSets(sDone(ses.id))} sett og ${fmt(L.logVolume(sDone(ses.id)), 0)} kg løftet.`, `<button class="btn" data-a="openLog" data-id="${sDone(ses.id).id}">Se økten</button>`);
+  else if (ses && sDone(ses.id)) top = hero('grey', `${ses.name} er gjort`, `${L.logSets(sDone(ses.id))} sett og ${fmt(L.logVolume(sDone(ses.id)), 0)} kg løftet.`, `<button class="btn" data-a="openLog" data-id="${sDone(ses.id).id}">Se økten</button>`, lead(ses.exercises));
   else if (ses) {
     top = hero(ses.color, ses.name, esc(groups(ses.exercises)), `<button class="btn grow" data-a="start" data-id="${esc(ses.id)}">Start økten</button>`, lead(ses.exercises), facts([ses.exercises.length, 'øvelser'], [ses.exercises.reduce((n, e) => n + (L.isDeload(p, w) ? L.deloadSets(e.sets) : e.sets), 0), 'sett'], ['ca. ' + guess(ses, p.rest), 'minutter']));
   } else if (plan.type === 'cardio') {
     const c = inWeek.find((l) => l.type === 'cardio' && l.date === today);
-    top = c ? hero('grey', 'Kardio er gjort', `${esc(c.kind)}, ${fmt(c.minutes)} min.`, '<button class="btn" data-a="cardio">Logg en til</button>') : hero('orange', 'Kardio', esc(plan.label), '<button class="btn grow" data-a="cardio">Logg kardio</button>');
-  } else top = hero('grey', 'Hvile', esc(plan.label || 'Ingen økt i dag'), '<button class="btn" data-a="body">Logg vekt og midje</button>');
+    top = c ? hero('grey', 'Kardio er gjort', `${esc(c.kind)}, ${fmt(c.minutes)} min.`, '<button class="btn" data-a="cardio">Logg en til</button>', fig('gange')) : hero('orange', 'Kardio', esc(plan.label), '<button class="btn grow" data-a="cardio">Logg kardio</button>', fig('gange', true));
+  } else top = hero('grey', 'Hvile', esc(plan.label || 'Ingen økt i dag'), '<button class="btn" data-a="body">Logg vekt og midje</button>', fig('leggstrekk', true));
 
   const ask = w === null && store.get('settings', 'plan') ? '' : w === null ? `<section><h2>Hvilken uke er du i nå?</h2><div class="pick">${Array.from({ length: p.weeks }, (_, i) => `<button data-a="setWeek" data-n="${i + 1}">${i + 1}</button>`).join('')}</div><p class="muted small" style="margin-top:8px">Da vet appen hvor du er i programmet, og når du skal ha deload.</p></section>`
     : `<section><div class="weeks" role="img" aria-label="Uke ${w} av ${p.weeks}">${Array.from({ length: p.weeks }, (_, i) => `<span class="${i + 1 < w ? 'past' : i + 1 === w ? 'now' : ''}"></span>`).join('')}</div></section>`;
@@ -391,7 +390,6 @@ const A = {
   how: (d) => howSheet(d.id),
   version: () => openSheet(`Versjon ${VERSION} ${STAGE}`, CHANGES.map((c) => `<h3 style="margin:18px 0 0">v${c.v}</h3><p class="muted small">${date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })}</p><ul class="plain">${c.items.map((i) => `<li>${i}</li>`).join('')}</ul>`).join('')),
   back: () => go(null), close: closeSheet, toast: () => { $('#toast').hidden = true; toastFn?.(); },
-  seed: () => { activate(fase9()); render(); },
   setWeek: (d) => editProgram((p) => { p.startDate = L.startForWeek(+d.n, today); }),
   showWeek: (d) => { ui.week = d.id; render(); },
   start: (d) => {
