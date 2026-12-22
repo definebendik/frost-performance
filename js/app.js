@@ -4,6 +4,7 @@ import { TEMPLATES, ROUTINES } from './templates.js';
 import * as L from './logic.js';
 import { Store } from './store.js';
 import { lineChart } from './chart.js';
+import { personal } from './personal.js';
 
 const { fmt, num, iso, clone, uid } = L;
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,8 +13,9 @@ const DAYS = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
 const DAYS_LONG = ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'];
 const COLORS = { green: 'Grønn', blue: 'Blå', purple: 'Lilla', orange: 'Oransje' };
 const CARDIO = ['Løping', 'Sykkel', 'Ellipse', 'Gange', 'Roing', 'Ski', 'Annet'];
-const TABS = [['idag', 'I dag', 'bolt'], ['program', 'Program', 'list'], ['fremgang', 'Fremgang', 'chart'], ['historikk', 'Historikk', 'clock']];
+const TABS = [['idag', 'I dag', 'bolt'], ['program', 'Program', 'list'], ['mat', 'Mat', 'food'], ['fremgang', 'Fremgang', 'chart'], ['historikk', 'Historikk', 'clock']];
 const P = {
+  food: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21V3c-2.5 1.5-3.5 4-3.5 7 0 2 1 3 3.5 3"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>', chart: '<path d="M3 3v18h18M7 15l4-5 4 3 5-7"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5 9-10"/>', back: '<path d="m15 5-7 7 7 7"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
   up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -61,11 +63,12 @@ function render() {
   $('#tabs').hidden = !!ui.sub || !p;
   $('#tabs').innerHTML = `<div>${TABS.map(([id, n, ic]) => `<button data-a="tab" data-id="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}>${icon(ic)}${n}</button>`).join('')}</div>`;
   const app = $('#app');
+  if (ui.sub?.v === 'profile' || (!ui.sub && me.wanted())) { $('#tabs').hidden = true; header(ui.sub ? 'Profil' : ''); app.innerHTML = me.profileView(); return; }
   if (!p) { header(); app.innerHTML = startView(); return; }
   if (inLog) { app.innerHTML = logView(inLog); logHeader(inLog); }
   else if (ui.sub?.v === 'session') { app.innerHTML = sessionView(subSession()); header(ui.sub.routine ? 'Rediger rutine' : 'Rediger økt'); }
   else if (ui.sub?.v === 'schedule') { app.innerHTML = scheduleView(p); header('Ukeplan'); }
-  else { header(); app.innerHTML = { idag: homeView, program: programView, fremgang: progressView, historikk: historyView }[ui.tab](p); }
+  else { header(); app.innerHTML = { idag: homeView, program: programView, mat: me.foodView, fremgang: progressView, historikk: historyView }[ui.tab](p); }
   drawCharts(); wake();
 }
 const subSession = () => (ui.sub.routine ? routines() : program()?.sessions || []).find((s) => s.id === ui.sub.id);
@@ -97,6 +100,7 @@ function homeView(p) {
   const hero = (c, h, text, btns) => `<div class="hero ${c}">${BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p><div class="bottom row wrapd">${btns}</div></div></div>`;
   let top;
   if (a) top = hero(a.color || 'green', a.name, `Økten pågår. ${L.logSets(a)} av ${a.entries.reduce((n, e) => n + e.sets.length, 0)} sett er gjort.`, `<button class="btn grow" data-a="openLog" data-id="${a.id}">Fortsett økten</button>`);
+  else if (w !== null && w > p.weeks && me.phaseEnd(p)) { const e = me.phaseEnd(p); top = hero('green', 'Fasen er ferdig', esc(e.text), e.btn); }
   else if (w !== null && w > p.weeks) top = hero('green', `${p.name} er ferdig`, `Du har vært gjennom alle ${p.weeks} ukene. Lag neste fase som en kopi, og juster den.`, `<button class="btn" data-a="copyProgram">Lag neste fase</button><button class="btn alt" data-a="programSettings">Endre uke</button>`);
   else if (w !== null && w < 1) top = hero('grey', p.name, `Starter ${date(L.monday(p.startDate), { weekday: 'long', day: 'numeric', month: 'long' })}.`, `<button class="btn" data-a="programSettings">Endre startuke</button>`);
   else if (ses && sDone(ses.id)) top = hero('grey', `${ses.name} er gjort`, `${L.logSets(sDone(ses.id))} sett og ${fmt(L.logVolume(sDone(ses.id)), 0)} kg løftet.`, `<button class="btn" data-a="openLog" data-id="${sDone(ses.id).id}">Se økten</button>`);
@@ -108,14 +112,14 @@ function homeView(p) {
     top = c ? hero('grey', 'Kardio er gjort', `${esc(c.kind)}, ${fmt(c.minutes)} min.`, '<button class="btn" data-a="cardio">Logg en til</button>') : hero('orange', 'Kardio', esc(plan.label), '<button class="btn grow" data-a="cardio">Logg kardio</button>');
   } else top = hero('grey', 'Hvile', esc(plan.label || 'Ingen økt i dag'), '<button class="btn" data-a="body">Logg vekt og midje</button>');
 
-  const ask = w === null ? `<section><h2>Hvilken uke er du i nå?</h2><div class="pick">${Array.from({ length: p.weeks }, (_, i) => `<button data-a="setWeek" data-n="${i + 1}">${i + 1}</button>`).join('')}</div><p class="muted small" style="margin-top:8px">Da vet appen hvor du er i programmet, og når du skal ha deload.</p></section>`
+  const ask = w === null && store.get('settings', 'plan') ? '' : w === null ? `<section><h2>Hvilken uke er du i nå?</h2><div class="pick">${Array.from({ length: p.weeks }, (_, i) => `<button data-a="setWeek" data-n="${i + 1}">${i + 1}</button>`).join('')}</div><p class="muted small" style="margin-top:8px">Da vet appen hvor du er i programmet, og når du skal ha deload.</p></section>`
     : `<section><div class="weeks" role="img" aria-label="Uke ${w} av ${p.weeks}">${Array.from({ length: p.weeks }, (_, i) => `<span class="${i + 1 < w ? 'past' : i + 1 === w ? 'now' : ''}"></span>`).join('')}</div></section>`;
   const rows = p.schedule[shown].map((it, i) => {
     const s = it.type === 'session' && p.sessions.find((x) => x.id === it.id), dt = L.addDays(mon, i), now = shown === type;
     const done = now && (s ? sDone(s.id) : it.type === 'cardio' && inWeek.find((l) => l.type === 'cardio' && l.date === dt));
     return `<div class="item ${now && i === d ? 'today' : ''}"><span class="day">${DAYS[i]}</span>${s ? `<span class="dot ${s.color}"></span>` : ''}<span class="grow ${s ? '' : 'muted'}">${esc(s ? s.name : it.label || 'Hvile')}</span>${done ? `<button class="done icon" data-a="openLog" data-id="${done.id}" aria-label="Gjort, se økten">${icon('check')}</button>` : s ? `<button class="go" data-a="start" data-id="${esc(s.id)}" aria-label="Start ${esc(s.name)}">Start</button>` : ''}</div>`;
   }).join('');
-  return `${top}<div class="wrap">${ask}<section><div class="row"><h2 class="grow">Ukeplan</h2>${p.ab === false ? '' : `<div class="seg">${['A', 'B'].map((x) => `<button data-a="showWeek" data-id="${x}" aria-pressed="${shown === x}">Uke ${x}</button>`).join('')}</div>`}</div><div class="list">${rows}</div></section>
+  return `${top}<div class="wrap">${me.homeCard(p)}${ask}<section><div class="row"><h2 class="grow">Ukeplan</h2>${p.ab === false ? '' : `<div class="seg">${['A', 'B'].map((x) => `<button data-a="showWeek" data-id="${x}" aria-pressed="${shown === x}">Uke ${x}</button>`).join('')}</div>`}</div><div class="list">${rows}</div></section>
   <section class="grid2"><button class="btn" data-a="cardio">Logg kardio</button><button class="btn" data-a="body">Vekt og midje</button></section>
   <section><h2>Rutiner</h2><div class="list">${routines().map((x) => { const done = inWeek.find((l) => l.sessionId === x.id && l.date === today); return `<div class="item"><button class="grow" data-a="routine" data-id="${x.id}">${esc(x.name)}<br><span class="muted small">${x.exercises.length} øvelser</span></button>${done ? `<button class="done icon" data-a="openLog" data-id="${done.id}" aria-label="Gjort i dag, se rutinen">${icon('check')}</button>` : `<button class="go" data-a="startRoutine" data-id="${x.id}" aria-label="Start ${esc(x.name)}">Start</button>`}</div>`; }).join('')}</div></section></div>`;
 }
@@ -132,11 +136,12 @@ function plan(l, e) {
 }
 function placeholder(l, e, i, s) {
   const prev = e.sets.slice(0, i).reverse().find((x) => x.kg !== null && x.kg !== undefined);
-  return { kg: prev ? prev.kg : s ? s.kg : null, reps: s ? s.reps : null };
+  return { kg: prev ? prev.kg : s ? s.kg : e.start || null, reps: s ? s.reps : null };
 }
-function hintText(e, s, gentle) {
+function hintText(e, s, gentle, rir = '1–2') {
   const u = unit(e), reps = u === UNITS.reps;
-  if (!s) return reps && !gentle && exOf(e.ex).group !== 'Mobilitet' ? 'Første gang. Finn en vekt som gir 1–2 reps til gode.' : 'Første gang. Start rolig og kontrollert, uten smerte.';
+  if (!s && e.start) return `Første gang. <b>Prøv ${fmt(e.start)} kg</b>, og juster så du har ${rir} reps til gode.`;
+  if (!s) return reps && !gentle && exOf(e.ex).group !== 'Mobilitet' ? 'Første gang. Finn en vekt som gir ' + rir + ' reps til gode.' : 'Første gang. Start rolig og kontrollert, uten smerte.';
   const last = `Sist: ${setsText(s.last.sets, e.unit)}.`;
   const kg = s.kg ? fmt(s.kg) + ' kg' : 'kroppsvekt';
   return last + ' ' + ({
@@ -150,7 +155,7 @@ function logView(l) {
   const cards = L.supersets(l.entries).map((g) => `<div class="card">${g.map((e) => {
     const { s } = plan(l, e), idx = n++;
     return `<div class="ex"><div class="exh"><span class="tag">${labs[idx]}</span><div class="grow"><h3>${esc(exOf(e.ex).name)}</h3><span class="muted small">${spec(e, e.target)}${l.deload ? ', deload' : ''}</span></div>${ibtn('exMenu', 'more', 'Valg for ' + exOf(e.ex).name, `data-e="${e.id}"`)}</div>
-    ${e.hint ? `<p class="hint muted">${esc(e.hint)}</p>` : ''}<p class="hint">${hintText(e, s, l.gentle)}</p><div class="sets"><small></small><small>Kg</small><small>${unit(e).col}</small><small>${unit(e) === UNITS.reps ? 'RIR' : ''}</small><small></small>${e.sets.map((x, i) => {
+    ${e.hint ? `<p class="hint muted">${esc(e.hint)}</p>` : ''}<p class="hint">${hintText(e, s, l.gentle, l.rir)}</p><div class="sets"><small></small><small>Kg</small><small>${unit(e).col}</small><small>${unit(e) === UNITS.reps ? 'RIR' : ''}</small><small></small>${e.sets.map((x, i) => {
       const ph = placeholder(l, e, i, s), f = (k, mode, lab, v) => `<input data-f="set" data-e="${e.id}" data-i="${i}" data-k="${k}" inputmode="${mode}" autocomplete="off" aria-label="Sett ${i + 1}, ${lab}" class="${x.done ? 'ok' : ''}" value="${esc(fmt(x[k]))}" placeholder="${esc(v)}">`;
       return `<i>${i + 1}</i>${f('kg', 'decimal', 'kilo', ph.kg ? fmt(ph.kg) : '–')}${f('reps', 'numeric', unit(e).name.toLowerCase(), ph.reps ?? range(e))}${unit(e) === UNITS.reps ? f('rir', 'numeric', 'reps til gode', '–') : '<span></span>'}<button class="tick" data-a="tick" data-e="${e.id}" data-i="${i}" aria-pressed="${!!x.done}" aria-label="Sett ${i + 1} gjort">${icon('check')}</button>`;
     }).join('')}</div><button class="textbtn" data-a="addSet" data-e="${e.id}">Legg til sett</button></div>`;
@@ -170,7 +175,7 @@ function minutes(l) {
 // ---------- Program ----------
 function programView(p) {
   const w = L.programWeek(p, today), all = store.all('programs');
-  return `<div class="wrap"><section><div class="row"><div class="grow"><h1 style="font-size:44px">${esc(p.name)}</h1></div><button class="btn" data-a="programSettings">Innstillinger</button></div><p class="muted">${esc(p.subtitle)}</p><p style="margin-top:6px">${w === null ? `${p.weeks} uker, startuke ikke valgt` : `Uke ${w} av ${p.weeks}, startet ${date(p.startDate, { day: 'numeric', month: 'long' })}`}</p>
+  return `<div class="wrap">${me.planSection()}<section><div class="row"><div class="grow"><h1 style="font-size:44px">${esc(p.name)}</h1></div><button class="btn" data-a="programSettings">Innstillinger</button></div><p class="muted">${esc(p.subtitle)}</p><p style="margin-top:6px">${w === null ? `${p.weeks} uker, startuke ikke valgt` : `Uke ${w} av ${p.weeks}, startet ${date(p.startDate, { day: 'numeric', month: 'long' })}`}</p>
   ${all.length > 1 ? `<label class="f" style="margin-top:12px">Aktivt program<select data-f="activeProgram">${all.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}</section>
   <section class="grid2"><button class="btn" data-a="templates">Alle programmer</button><button class="btn" data-a="library">Øvelser</button></section>
   <section><div class="row"><h2 class="grow">Økter</h2><button class="btn" data-a="addSession">Ny økt</button></div><div class="prog">${p.sessions.map((s) => `<article><button class="ph ${s.color}" data-a="editSession" data-id="${esc(s.id)}" aria-label="Rediger ${esc(s.name)}"><h3>${esc(s.name)}</h3><span class="icon">${icon('edit')}</span></button><ul>${exList(s)}</ul><button class="textbtn start" data-a="start" data-id="${esc(s.id)}">Start økten</button></article>`).join('')}</div></section>
@@ -472,7 +477,9 @@ const C = {
   activeProgram: (d, v) => { store.put('settings', { ...(store.get('settings', 'app') || {}), id: 'app', activeProgram: v }); render(); },
   progEx: (d, v) => { ui.ex = v; render(); },
 };
-document.addEventListener('input', (ev) => { const d = ev.target.dataset; if (d?.f) F[d.f]?.(d, ev.target.value); });
+const me = personal({ store, ui, esc, date, render, go, openSheet, closeSheet, pickExercise, confirmSheet, toast, err, exOf, exList, program, activate, active, $ });
+Object.assign(A, me.actions); Object.assign(F, me.inputs); Object.assign(C, me.changes);
+document.addEventListener('input', (ev) => { const d = ev.target.dataset; if (d?.f) F[d.f]?.(d, ev.target.value, ev.target); });
 document.addEventListener('change', (ev) => { const d = ev.target.dataset; if (d?.f) C[d.f]?.(d, ev.target.value, ev.target); });
 
 // ---------- Oppstart ----------
@@ -500,5 +507,5 @@ function boot(saved) {
   }
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ tab: ui.tab, sub: ui.sub, metric: ui.metric, ex: ui.ex }));
+hot?.snapshot?.(() => ({ tab: ui.tab, sub: ui.sub, metric: ui.metric, ex: ui.ex, day: ui.day, step: ui.step }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);

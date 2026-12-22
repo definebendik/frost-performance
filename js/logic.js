@@ -75,6 +75,9 @@ export function stats(h) {
   };
 }
 
+/** Omtrentlig arbeidsvekt for et antall reps med gitt RIR, ut fra beregnet 1RM. */
+export const workingWeight = (max1, reps, rir, step = 2.5) => Math.max(step, +(Math.floor(max1 / (1 + (reps + rir) / 30) / step) * step).toFixed(2));
+
 /**
  * Dobbel progresjon: øk reps innenfor området først, øk vekt når alle sett er på toppen.
  * Bruker siste økt med samme rep-område, ellers siste økt. Deload teller ikke som grunnlag.
@@ -89,7 +92,10 @@ export function suggest(history, { min, max, sets, unit = 'reps', deload = false
   const work = last.sets.filter((s) => (s.kg || 0) === kg);
   const reps = work.map((s) => s.reps);
   if (deload) return { kind: 'deload', kg: kg ? Math.max(step, +(Math.round((kg * 0.75) / step) * step).toFixed(2)) : 0, reps: min, last };
-  if (!same.length) return { kind: 'start', kg, reps: min, last };
+  if (!same.length) {
+    const best = unit === 'reps' ? Math.max(...last.sets.map((s) => e1rm(s.kg || 0, s.reps))) : 0;
+    return { kind: 'start', kg: best ? workingWeight(best, (min + max) / 2, 2, step) : kg, reps: min, last };
+  }
   if (work.length >= Math.min(sets, last.target || sets) && reps.every((r) => r >= max)) {
     if (kg === 0) return { kind: 'harder', kg: 0, reps: max, last };
     return { kind: 'up', kg: +(kg + step).toFixed(2), reps: min, last };
@@ -131,10 +137,10 @@ export function setsPerGroup(logs, from, to, groupOf) {
 export function newLog(program, session, today, deload) {
   return {
     id: uid(), type: 'strength', programId: program?.id || null, sessionId: session.id, name: session.name, color: session.color,
-    date: today, started: new Date().toISOString(), finished: null, week: program ? programWeek(program, today) : null, deload: !!(deload || session.deload), ...(session.routine ? { routine: true } : {}), ...(session.gentle ? { gentle: true } : {}), info: session.info || '', note: '',
+    date: today, started: new Date().toISOString(), finished: null, week: program ? programWeek(program, today) : null, deload: !!(deload || session.deload), ...(session.routine ? { routine: true } : {}), ...(session.gentle ? { gentle: true } : {}), ...(session.rir ? { rir: session.rir } : {}), info: session.info || '', note: '',
     entries: session.exercises.map((e) => {
       const n = deload && !session.deload ? deloadSets(e.sets) : e.sets; // en ferdig deload-økt er allerede kuttet
-      return { id: uid(), ex: e.ex, ss: !!e.ss, min: e.min, max: e.max, unit: unitOf(e), side: !!e.side, hint: e.note || '', target: n, sets: Array.from({ length: n }, () => ({ kg: null, reps: null, rir: null, done: false })) };
+      return { id: uid(), ex: e.ex, ss: !!e.ss, min: e.min, max: e.max, unit: unitOf(e), side: !!e.side, hint: e.note || '', ...(e.start ? { start: e.start } : {}), target: n, sets: Array.from({ length: n }, () => ({ kg: null, reps: null, rir: null, done: false })) };
     }),
   };
 }

@@ -46,7 +46,8 @@ rear-delt-fly|Rear delt fly|1
 face-pull|Face pull|2.5
 sittende-skulderpress|Sittende skulderpress|2
 skulderpress-maskin|Skulderpress (maskin)|2.5
-militaerpress|Militærpress|2.5`,
+militaerpress|Militærpress|2.5
+utadrotasjon|Utadrotasjon i kabel|1.25`,
   Biceps: `kabelcurl|Kabelcurl|2.5
 hantelcurl|Hantelcurl|1
 preacher-curl|Preacher curl|2.5
@@ -140,6 +141,7 @@ const CUES = {
   'step-up': 'Lav kasse eller trapp\nKontrollert opp og ned',
   'step-down': 'Lav kasse\nKontrollert ned',
   balanse: 'Hold lett i vegg eller stol\nBegge bein, så tandemstående, så ett bein med støtte',
+  utadrotasjon: 'Albuen inntil siden, bøyd 90 grader\nRoter hånden rolig utover\nLett vekt og full kontroll',
   diafragmapust: 'Ligg på ryggen og pust rolig ned i magen',
 };
 
