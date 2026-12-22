@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../js/logic.js';
+import { LIBRARY, GROUPS, fase9 } from '../js/data.js';
+
+const p = fase9();
+const log = (id, date, ex, sets, extra = {}) => ({ id, type: 'strength', date, started: date + 'T10:00', finished: 'x', name: 'T', entries: [{ ex, min: 6, max: 10, target: sets.length, sets: sets.map(([kg, reps]) => ({ kg, reps, done: true })) }], ...extra });
+
+test('programmet viser bare til øvelser og økter som finnes', () => {
+  const ids = new Set(LIBRARY.map((e) => e.id));
+  assert.equal(ids.size, LIBRARY.length);
+  for (const e of LIBRARY) { assert.ok(GROUPS.includes(e.group)); assert.match(e.id, /^[a-z0-9-]+$/); }
+  for (const s of p.sessions) for (const e of s.exercises) assert.ok(ids.has(e.ex), e.ex);
+  for (const w of ['A', 'B']) { assert.equal(p.schedule[w].length, 7); for (const d of p.schedule[w]) if (d.type === 'session') assert.ok(p.sessions.some((s) => s.id === d.id)); }
+});
+test('supersettmerking følger onepageren', () => {
+  const l = (id) => L.labels(p.sessions.find((s) => s.id === id).exercises).join(' ');
+  assert.equal(l('upper'), 'A1 A2 B1 B2 C1 C2 D1 D2');
+  assert.equal(l('lower'), 'A1 A2 B1 B2 C1 C2 D');
+  assert.equal(l('upper-hypertrophy'), 'A1 A2 B1 B2 C1 C2 D E');
+});
+test('uke, A/B og deload', () => {
+  const q = { ...p, startDate: L.startForWeek(4, '2026-12-23') };
+  assert.equal(q.startDate, '2026-11-30');
+  assert.equal(L.programWeek(q, '2026-12-23'), 4);
+  assert.equal(L.programWeek(q, '2026-12-27'), 4);
+  assert.equal(L.programWeek(q, '2026-12-28'), 5);
+  assert.equal(L.weekType(q, 4), 'B');
+  assert.equal(L.weekType({ ...q, oddWeek: 'B' }, 4), 'A');
+  assert.equal(L.programWeek({ startDate: '2026-03-23' }, '2026-03-30'), 2); // sommertid
+  assert.deepEqual([2, 3, 4].map(L.deloadSets), [1, 2, 3]);
+});
+test('tall med komma', () => {
+  assert.equal(L.num('22,5'), 22.5); assert.equal(L.num(''), null); assert.equal(L.num('abc'), null); assert.equal(L.num('-3'), null); assert.equal(L.fmt(22.5), '22,5'); assert.equal(L.fmt(0), '0');
+});
+test('dobbel progresjon', () => {
+  const r = { min: 6, max: 10, sets: 3 }, h = (...sets) => L.exerciseHistory([log('a', '2026-01-01', 'x', sets)], 'x');
+  assert.equal(L.suggest([], r), null);
+  let s = L.suggest(h([30, 10], [30, 10], [30, 10]), r, 2); assert.deepEqual([s.kind, s.kg, s.reps], ['up', 32, 6]);
+  s = L.suggest(h([30, 10], [30, 9], [30, 8]), r, 2); assert.deepEqual([s.kind, s.kg, s.reps], ['reps', 30, 9]);
+  s = L.suggest(h([30, 6], [30, 5], [30, 4]), r, 2); assert.deepEqual([s.kind, s.kg, s.reps], ['hold', 30, 6]);
+  s = L.suggest(h([30, 10]).map((x) => ({ ...x, target: 3 })), r, 2); assert.notEqual(s.kind, 'up');
+  s = L.suggest(h([0, 10], [0, 10], [0, 10]), r, 2); assert.equal(s.kind, 'harder');
+});
+test('deload og annet rep-område styrer ikke forslaget', () => {
+  const logs = [log('a', '2026-01-01', 'x', [[30, 8]]), log('b', '2026-01-08', 'x', [[20, 10]], { deload: true })];
+  assert.equal(L.suggest(L.exerciseHistory(logs, 'x'), { min: 6, max: 10, sets: 1 }).kg, 30);
+  assert.equal(L.suggest(L.exerciseHistory(logs, 'x'), { min: 15, max: 20, sets: 1 }).kind, 'start');
+});
+test('rekorder sammenlignes bare bakover i tid', () => {
+  const a = log('a', '2026-01-01', 'x', [[30, 8]]), b = log('b', '2026-01-08', 'x', [[32, 8]]);
+  assert.deepEqual(L.records([a, b], a), []);
+  assert.equal(L.records([a, b], b)[0].kind, 'vekt');
+});
+test('ny økt, hvile i supersett og avslutning', () => {
+  const l = L.newLog(p, p.sessions[0], '2026-12-22', false);
+  assert.equal(l.entries.length, 8);
+  assert.equal(L.restAfter(l.entries, 0, 0), false);
+  assert.equal(L.restAfter(l.entries, 1, 0), true);
+  l.entries[1].sets[0] = { kg: 40, reps: 10, rir: 1, done: true };
+  const f = L.finishLog(l);
+  assert.equal(f.entries.length, 1); assert.equal(f.entries[0].ss, false); assert.equal(f.entries[0].sets.length, 1); assert.ok(f.finished);
+  assert.equal(L.newLog(p, p.sessions[0], '2026-12-22', true).entries[0].sets.length, 2);
+});
+test('sikkerhetskopi valideres', () => {
+  assert.throws(() => L.validateBackup({ foo: 1 }));
+  assert.throws(() => L.validateBackup({ app: 'frost-performance', data: { programs: { x: {} } } }));
+  assert.equal(L.validateBackup({ app: 'frost-performance', data: { programs: { 'fase-9': p } } }).length, 1);
+});
