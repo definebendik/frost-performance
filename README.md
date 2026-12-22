@@ -1,5 +1,7 @@
 # Frost Performance
 
+**Versjon 0.2 beta.** Se [CHANGELOG.md](CHANGELOG.md) for endringer.
+
 Personlig treningsapp på norsk, laget for mobilen i gymmet. Ingen abonnement, ingen byggesteg og ingen avhengigheter.
 
 ## Hva den gjør
@@ -7,6 +9,7 @@ Personlig treningsapp på norsk, laget for mobilen i gymmet. Ingen abonnement, i
 - **Profil**: alder, høyde, vekt, mål, styrke, skader og begrensninger er det første du fyller ut.
 - **Faseplan**: 5–10 faser laget fra profilen. Hver fase tilpasses med vekt og smerte når den starter.
 - **Mat**: kalorier, makro, sju dager med måltider og handleliste, justert etter vektutviklingen.
+- **Teknikk**: animerte figurer viser bevegelsen og musklene, med stikkord og video.
 - **Kilder**: hver fase viser artiklene i PubMed den bygger på, og hva som er praktiske valg.
 - **I dag**: viser dagens økt ut fra uke og A/B-plan, og lar deg starte en hvilken som helst økt.
 - **Logging**: kg, reps og RIR per sett, supersett (A1/A2), pauseklokke, bytte av øvelse underveis.
@@ -44,6 +47,9 @@ npm test
 | `js/planner.js` | Faser, program og kalorier, uten DOM |
 | `js/meals.js` | Matvarer, retter og mengder |
 | `js/evidence.js` | Forskningen bak planen |
+| `js/figure.js` | Animerte øvelsesfigurer |
+| `js/videos.js` | Lenker til videoer |
+| `js/version.js` | Versjon og endringer |
 | `js/store.js` | Lokal-først lagring med valgfri synk |
 | `js/app.js` | Skjermbilder og handlinger |
 | `js/chart.js` | Linjediagram |

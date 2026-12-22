@@ -1,0 +1,7 @@
+// Versjon og endringer. Hver ny utgave får neste nummer: 0.3, 0.4 og så videre (se CLAUDE.md).
+export const VERSION = '0.2';
+export const STAGE = 'beta';
+export const CHANGES = [
+  { v: '0.2', date: '2026-12-22', items: ['Nytt utseende på forsiden og i øktene', 'Animerte figurer som viser bevegelsen og hvilke muskler som jobber', 'Videoer fra anerkjente utøvere og fagmiljøer', 'Versjonsnummer og oversikt over endringer'] },
+  { v: '0.1', date: '2026-12-22', items: ['Logging, progresjon og programmer', 'Profil, faseplan fra forskning og måltidsplan'] },
+];

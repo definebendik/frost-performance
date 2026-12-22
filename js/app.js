@@ -5,6 +5,9 @@ import * as L from './logic.js';
 import { Store } from './store.js';
 import { lineChart } from './chart.js';
 import { personal } from './personal.js';
+import { figure, hasFigure, motionCue, musclesOf } from './figure.js';
+import { VIDEOS, searchUrl } from './videos.js';
+import { VERSION, STAGE, CHANGES } from './version.js';
 
 const { fmt, num, iso, clone, uid } = L;
 const $ = (s, r = document) => r.querySelector(s);
@@ -22,6 +25,11 @@ const P = {
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const ibtn = (a, ic, label, extra = '') => `<button class="icon" data-a="${a}" aria-label="${esc(label)}" ${extra}>${icon(ic)}</button>`;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const fig = (id, move) => figure(id, { move: move && !still.matches });
+/** Antatt varighet: 8 minutter oppvarming, 45 sekunder per sett og pausene. */
+const guess = (s, rest = 90) => { const n = s.exercises.reduce((a, e) => a + e.sets * (e.side ? 1.5 : 1), 0), ss = s.exercises.filter((e) => e.ss).reduce((a, e) => a + e.sets, 0); return Math.max(5, Math.round((480 + n * 45 + (n - ss) * rest) / 300) * 5); };
+const ring = (part, text) => `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${text}"><circle cx="32" cy="32" r="27"/><circle class="on" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="${Math.round(part * 100)} 100"/><text x="32" y="38">${Math.round(part * 100)}%</text></svg>`;
 const BAR = '<svg class="bar" viewBox="0 0 300 190" aria-hidden="true"><path d="M0 88h300v14H0z"/><rect x="70" y="5" width="34" height="180" rx="8"/><rect x="110" y="25" width="28" height="140" rx="7"/><rect x="144" y="50" width="20" height="90" rx="6"/><rect x="170" y="74" width="14" height="42" rx="4"/></svg>';
 const date = (s, o = { day: 'numeric', month: 'short' }) => L.parseDay(s).toLocaleDateString('nb-NO', o);
 
@@ -50,7 +58,7 @@ const planned = (ex, sets) => { const u = exOf(ex).unit || 'reps', [min, max] = 
 /** Bytter øvelse, og nullstiller området bare når måleenheten er en annen. */
 const swap = (e, ex) => { const u = exOf(ex).unit || 'reps', was = e.unit || 'reps'; e.ex = ex; if (u !== was) { [e.min, e.max] = UNITS[u].range; e.unit = u; } };
 const routines = () => ROUTINES.map((x) => store.get('settings', x.id) || x);
-const exList = (s) => { const lab = L.labels(s.exercises); return s.exercises.map((e, i) => `<li><span class="tag">${lab[i]}</span><span>${esc(exOf(e.ex).name)}</span><span>${spec(e)}</span></li>`).join('') || '<li class="muted">Ingen øvelser ennå</li>'; };
+const exList = (s) => { const lab = L.labels(s.exercises); return s.exercises.map((e, i) => `<li><button data-a="how" data-id="${esc(e.ex)}"><span class="tag">${lab[i]}</span><span>${esc(exOf(e.ex).name)}</span><span>${spec(e)}</span></button></li>`).join('') || '<li class="muted">Ingen øvelser ennå</li>'; };
 
 // ---------- Tegning ----------
 function render() {
@@ -97,16 +105,17 @@ function homeView(p) {
   const sDone = (id) => inWeek.find((l) => l.sessionId === id && l.programId === p.id);
   const plan = p.schedule[type][d], ses = plan.type === 'session' && p.sessions.find((s) => s.id === plan.id);
   const where = w === null ? DAYS_LONG[d] : `${DAYS_LONG[d]}, uke ${w} av ${p.weeks}${L.isDeload(p, w) ? ' (deload)' : ''}`;
-  const hero = (c, h, text, btns) => `<div class="hero ${c}">${BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p><div class="bottom row wrapd">${btns}</div></div></div>`;
+  const hero = (c, h, text, btns, art = '', extra = '') => `<div class="hero ${c} ${art ? 'art' : ''}">${art ? `<div class="stage">${art}</div>` : BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p>${extra}<div class="bottom row wrapd">${btns}</div></div></div>`;
+  const facts = (...x) => `<dl class="facts">${x.map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`, groups = (es) => [...new Set(es.map((e) => exOf(e.ex).group))].slice(0, 3).join(', ');
+  const lead = (es) => { const e = es.find((x) => hasFigure(x.ex)); return e ? fig(e.ex, true) : ''; };
   let top;
-  if (a) top = hero(a.color || 'green', a.name, `Økten pågår. ${L.logSets(a)} av ${a.entries.reduce((n, e) => n + e.sets.length, 0)} sett er gjort.`, `<button class="btn grow" data-a="openLog" data-id="${a.id}">Fortsett økten</button>`);
+  if (a) { const all = a.entries.reduce((n, e) => n + e.sets.length, 0), did = L.logSets(a), next = a.entries.filter((e) => e.sets.some((s) => !s.done)); top = hero(a.color || 'green', a.name, next[0] ? `${did ? 'Neste' : 'Først'}: ${esc(exOf(next[0].ex).name)}` : 'Alle sett er gjort.', `<button class="btn grow" data-a="openLog" data-id="${a.id}">${did ? 'Fortsett økten' : 'Kom i gang'}</button>`, lead(next.length ? next : a.entries), facts([`${did} av ${all}`, 'sett gjort'], [a.entries.length, 'øvelser'])); }
   else if (w !== null && w > p.weeks && me.phaseEnd(p)) { const e = me.phaseEnd(p); top = hero('green', 'Fasen er ferdig', esc(e.text), e.btn); }
   else if (w !== null && w > p.weeks) top = hero('green', `${p.name} er ferdig`, `Du har vært gjennom alle ${p.weeks} ukene. Lag neste fase som en kopi, og juster den.`, `<button class="btn" data-a="copyProgram">Lag neste fase</button><button class="btn alt" data-a="programSettings">Endre uke</button>`);
   else if (w !== null && w < 1) top = hero('grey', p.name, `Starter ${date(L.monday(p.startDate), { weekday: 'long', day: 'numeric', month: 'long' })}.`, `<button class="btn" data-a="programSettings">Endre startuke</button>`);
   else if (ses && sDone(ses.id)) top = hero('grey', `${ses.name} er gjort`, `${L.logSets(sDone(ses.id))} sett og ${fmt(L.logVolume(sDone(ses.id)), 0)} kg løftet.`, `<button class="btn" data-a="openLog" data-id="${sDone(ses.id).id}">Se økten</button>`);
   else if (ses) {
-    const gs = [...new Set(ses.exercises.map((e) => exOf(e.ex).group))];
-    top = hero(ses.color, ses.name, `${ses.exercises.length} øvelser: ${esc(gs.join(', ').toLowerCase())}.`, `<button class="btn grow" data-a="start" data-id="${esc(ses.id)}">Start økten</button>`);
+    top = hero(ses.color, ses.name, esc(groups(ses.exercises)), `<button class="btn grow" data-a="start" data-id="${esc(ses.id)}">Start økten</button>`, lead(ses.exercises), facts([ses.exercises.length, 'øvelser'], [ses.exercises.reduce((n, e) => n + (L.isDeload(p, w) ? L.deloadSets(e.sets) : e.sets), 0), 'sett'], ['ca. ' + guess(ses, p.rest), 'minutter']));
   } else if (plan.type === 'cardio') {
     const c = inWeek.find((l) => l.type === 'cardio' && l.date === today);
     top = c ? hero('grey', 'Kardio er gjort', `${esc(c.kind)}, ${fmt(c.minutes)} min.`, '<button class="btn" data-a="cardio">Logg en til</button>') : hero('orange', 'Kardio', esc(plan.label), '<button class="btn grow" data-a="cardio">Logg kardio</button>');
@@ -127,7 +136,7 @@ function homeView(p) {
 // ---------- Økt ----------
 const clockText = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 function logHeader(l) {
-  $('#top').innerHTML = `<div class="wrap row">${ibtn('back', 'back', 'Tilbake')}<b class="grow">${esc(l.name)}</b>${l.finished ? '' : '<span class="muted" id="elapsed"></span>'}<button class="go" style="background:var(--lime);color:var(--on)" data-a="finish">${l.finished ? 'Lagre' : 'Fullfør'}</button></div>`;
+  $('#top').innerHTML = `<div class="wrap row">${ibtn('back', 'back', 'Tilbake')}<b class="grow">${l.finished ? 'Fullført økt' : 'Økt'}</b>${l.finished ? '' : '<span class="muted" id="elapsed"></span>'}<button class="go" style="background:var(--lime);color:var(--on)" data-a="finish">${l.finished ? 'Lagre' : 'Fullfør'}</button></div>`;
   tickClock();
 }
 function plan(l, e) {
@@ -152,15 +161,17 @@ function hintText(e, s, gentle, rir = '1–2') {
 }
 function logView(l) {
   const labs = L.labels(l.entries); let n = 0;
-  const cards = L.supersets(l.entries).map((g) => `<div class="card">${g.map((e) => {
-    const { s } = plan(l, e), idx = n++;
-    return `<div class="ex"><div class="exh"><span class="tag">${labs[idx]}</span><div class="grow"><h3>${esc(exOf(e.ex).name)}</h3><span class="muted small">${spec(e, e.target)}${l.deload ? ', deload' : ''}</span></div>${ibtn('exMenu', 'more', 'Valg for ' + exOf(e.ex).name, `data-e="${e.id}"`)}</div>
+  const open = (e) => !l.finished && e.sets.some((s) => !s.done), now = l.entries.find(open), total = l.entries.reduce((a, e) => a + e.sets.length, 0), did = L.logSets(l);
+  const nextIn = (g) => { for (let i = 0; i < 20; i++) for (const e of g) if (e.sets[i] && !e.sets[i].done) return e.id + i; return ''; };
+  const cards = L.supersets(l.entries).map((g) => `<div class="card work ${!l.finished && !g.some(open) ? 'ready' : ''}">${g.map((e) => {
+    const { s } = plan(l, e), idx = n++, up = g.some((x) => x === now), hit = up && nextIn(g), mus = musclesOf(e.ex);
+    return `<div class="ex">${hasFigure(e.ex) ? `<button class="stage" data-a="how" data-id="${esc(e.ex)}" aria-label="Vis hvordan du gjør ${esc(exOf(e.ex).name)}">${fig(e.ex, up)}<span class="chipset">${mus.slice(0, 3).map((x) => `<i>${x}</i>`).join('')}</span><span class="look">Vis teknikk</span></button>` : ''}<div class="exh"><span class="tag">${labs[idx]}</span><div class="grow"><h3>${esc(exOf(e.ex).name)}</h3><span class="muted small">${spec(e, e.target)}${l.deload ? ', deload' : ''}</span></div>${ibtn('exMenu', 'more', 'Valg for ' + exOf(e.ex).name, `data-e="${e.id}"`)}</div>
     ${e.hint ? `<p class="hint muted">${esc(e.hint)}</p>` : ''}<p class="hint">${hintText(e, s, l.gentle, l.rir)}</p><div class="sets"><small></small><small>Kg</small><small>${unit(e).col}</small><small>${unit(e) === UNITS.reps ? 'RIR' : ''}</small><small></small>${e.sets.map((x, i) => {
       const ph = placeholder(l, e, i, s), f = (k, mode, lab, v) => `<input data-f="set" data-e="${e.id}" data-i="${i}" data-k="${k}" inputmode="${mode}" autocomplete="off" aria-label="Sett ${i + 1}, ${lab}" class="${x.done ? 'ok' : ''}" value="${esc(fmt(x[k]))}" placeholder="${esc(v)}">`;
-      return `<i>${i + 1}</i>${f('kg', 'decimal', 'kilo', ph.kg ? fmt(ph.kg) : '–')}${f('reps', 'numeric', unit(e).name.toLowerCase(), ph.reps ?? range(e))}${unit(e) === UNITS.reps ? f('rir', 'numeric', 'reps til gode', '–') : '<span></span>'}<button class="tick" data-a="tick" data-e="${e.id}" data-i="${i}" aria-pressed="${!!x.done}" aria-label="Sett ${i + 1} gjort">${icon('check')}</button>`;
+      return `<i class="${hit === e.id + i ? 'next' : ''}">${i + 1}</i>${f('kg', 'decimal', 'kilo', ph.kg ? fmt(ph.kg) : '–')}${f('reps', 'numeric', unit(e).name.toLowerCase(), ph.reps ?? range(e))}${unit(e) === UNITS.reps ? f('rir', 'numeric', 'reps til gode', '–') : '<span></span>'}<button class="tick" data-a="tick" data-e="${e.id}" data-i="${i}" aria-pressed="${!!x.done}" aria-label="Sett ${i + 1} gjort">${icon('check')}</button>`;
     }).join('')}</div><button class="textbtn" data-a="addSet" data-e="${e.id}">Legg til sett</button></div>`;
   }).join('')}</div>`).join('');
-  return `<div class="wrap">${l.deload ? '<p class="card">Deload: færre sett og rundt 75 % av vanlig vekt. Det skal føles lett.</p>' : ''}${l.info ? `<details ${L.logSets(l) ? '' : 'open'} style="margin-top:12px"><summary>Om økten</summary><div>${esc(l.info)}</div></details>` : ''}${l.finished ? `<div class="card"><label class="f">Dato<input type="date" data-f="logDate" value="${l.date}"></label></div>` : ''}${cards || '<p class="empty">Ingen øvelser ennå.</p>'}
+  return `<div class="sesbar ${l.color || 'green'}"><div class="wrap row">${ring(total ? did / total : 0, `${did} av ${total} sett`)}<div class="grow"><h1>${esc(l.name)}</h1><p>${did} av ${total} sett, ${l.entries.length} øvelser</p></div></div></div><div class="wrap">${l.deload ? '<p class="card">Deload: færre sett og rundt 75 % av vanlig vekt. Det skal føles lett.</p>' : ''}${l.info ? `<details ${L.logSets(l) ? '' : 'open'} style="margin-top:12px"><summary>Om økten</summary><div>${esc(l.info)}</div></details>` : ''}${l.finished ? `<div class="card"><label class="f">Dato<input type="date" data-f="logDate" value="${l.date}"></label></div>` : ''}${cards || '<p class="empty">Ingen øvelser ennå.</p>'}
   <section><button class="btn wide" data-a="addEx">Legg til øvelse</button></section><section><label class="f">Notat<textarea data-f="logNote" placeholder="Dagsform, teknikk, smerter …">${esc(l.note)}</textarea></label></section>
   <section class="row"><button class="btn bad" data-a="deleteLog">${l.finished ? 'Slett økt' : 'Forkast'}</button><button class="btn main grow" data-a="finish">${l.finished ? 'Lagre' : 'Fullfør økten'}</button></section></div>`;
 }
@@ -242,6 +253,7 @@ function historyView() {
   };
   return `<div class="wrap"><section><h1 style="font-size:44px">Historikk</h1>${items.length ? '' : '<p class="empty">Øktene dine samles her når du har fullført dem.</p>'}</section>
   ${[...months].map(([m, xs]) => `<section><h2 style="text-transform:capitalize">${date(m + '-01', { month: 'long', year: 'numeric' })}</h2><div class="list">${xs.map(row).join('')}</div></section>`).join('')}
+  <section><button class="btn wide" data-a="version">Versjon ${VERSION} ${STAGE}: se hva som er nytt</button></section>
   <section><h2>Sikkerhetskopi</h2><p class="muted" style="margin-bottom:12px">Lagre alt du har logget i en fil, eller hent det inn igjen.</p><div class="grid2"><button class="btn" data-a="export">Lagre kopi</button><button class="btn" data-a="import">Hent inn</button></div></section></div>`;
 }
 
@@ -330,7 +342,7 @@ function routineSheet(id) {
 }
 const librarySheet = () => pickExercise('Øvelser', (id) => {
   const e = exOf(id), h = historyFor(id).slice(-5).reverse();
-  openSheet(e.name, `<p class="muted">${esc(e.group)}, måles i ${(UNITS[e.unit] || UNITS.reps).name.toLowerCase()}</p>${cue(id)}<h3 style="margin:18px 0 6px">Logget</h3>${h.length ? `<table>${h.map((x) => `<tr><td>${date(x.date)}</td><td>${setsText(x.sets, x.unit)}</td></tr>`).join('')}</table>` : '<p class="muted">Ikke logget ennå.</p>'}<div class="menu"><button class="btn" data-a="editExercise" data-id="${esc(id)}">Rediger øvelsen</button><button class="btn" data-a="library">Tilbake til listen</button></div>`);
+  openSheet(e.name, `<p class="muted">${esc(e.group)}, måles i ${(UNITS[e.unit] || UNITS.reps).name.toLowerCase()}</p>${hasFigure(id) ? `<div class="stage big" style="margin-top:12px">${fig(id, true)}</div>` : ''}<div class="menu"><button class="btn" data-a="how" data-id="${esc(id)}">Vis teknikk og video</button></div><h3 style="margin:18px 0 6px">Logget</h3>${h.length ? `<table>${h.map((x) => `<tr><td>${date(x.date)}</td><td>${setsText(x.sets, x.unit)}</td></tr>`).join('')}</table>` : '<p class="muted">Ikke logget ennå.</p>'}<div class="menu"><button class="btn" data-a="editExercise" data-id="${esc(id)}">Rediger øvelsen</button><button class="btn" data-a="library">Tilbake til listen</button></div>`);
 });
 
 // ---------- Melding med angre ----------
@@ -368,9 +380,16 @@ setInterval(() => { if (rest) drawRest(); tickClock(); if (today !== iso() && !b
 function go(sub, tab) { ui.sub = sub; if (tab) ui.tab = tab; render(); scrollTo(0, 0); }
 function activate(p) { store.put('programs', p); store.put('settings', { ...(store.get('settings', 'app') || {}), id: 'app', activeProgram: p.id }); }
 const entry = (l, id) => l.entries.find((e) => e.id === id);
-const cue = (id) => { const c = exOf(id).cue; return c ? `<div class="small" style="margin-top:10px;white-space:pre-line">${esc(c)}</div>` : ''; };
+const cueText = (id) => exOf(id).cue || motionCue(id);
+function howSheet(id) {
+  const e = exOf(id), v = VIDEOS[id], c = cueText(id), mus = musclesOf(id);
+  const pic = !hasFigure(id) ? '' : still.matches ? `<div class="stage big two">${figure(id, { at: 0, label: 'Start' })}${figure(id, { at: 1, label: 'Slutt' })}</div>` : `<div class="stage big">${figure(id, { move: true, label: 'Animasjon av bevegelsen' })}</div>`;
+  openSheet(e.name, `${pic}${mus.length ? `<p class="chipset">${mus.map((x) => `<i>${x}</i>`).join('')}</p>` : ''}${c ? `<ol class="steps">${c.split('\n').map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}<div class="menu">${v ? `<a class="btn main" href="${v.url}" target="_blank" rel="noopener">Se video fra ${v.by}</a>` : `<a class="btn" href="${esc(searchUrl(e.name))}" target="_blank" rel="noopener">Søk etter video på YouTube</a>`}</div>${pic ? '<p class="muted small" style="margin-top:12px">Figuren viser hovedbevegelsen, forenklet. Grønt er musklene som jobber mest.</p>' : ''}`);
+}
 const A = {
   tab: (d) => { ui.sub = null; ui.tab = d.id; ui.week = null; if (location.hash !== '#' + d.id) location.hash = d.id; render(); scrollTo(0, 0); },
+  how: (d) => howSheet(d.id),
+  version: () => openSheet(`Versjon ${VERSION} ${STAGE}`, CHANGES.map((c) => `<h3 style="margin:18px 0 0">v${c.v}</h3><p class="muted small">${date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })}</p><ul class="plain">${c.items.map((i) => `<li>${i}</li>`).join('')}</ul>`).join('')),
   back: () => go(null), close: closeSheet, toast: () => { $('#toast').hidden = true; toastFn?.(); },
   seed: () => { activate(fase9()); render(); },
   setWeek: (d) => editProgram((p) => { p.startDate = L.startForWeek(+d.n, today); }),
@@ -407,7 +426,7 @@ const A = {
     saveLog(l); render();
   },
   addSet: (d) => { const l = curLog(); entry(l, d.e).sets.push({ kg: null, reps: null, rir: null, done: false }); saveLog(l); render(); },
-  exMenu: (d) => { const l = curLog(), e = entry(l, d.e), h = historyFor(e.ex, l).slice(-6).reverse(); openSheet(exOf(e.ex).name, `${cue(e.ex)}<div class="menu"><button class="btn" data-a="swapLog" data-e="${e.id}">Bytt øvelse</button><button class="btn" data-a="removeSet" data-e="${e.id}">Fjern siste sett</button><button class="btn bad" data-a="removeLogEx" data-e="${e.id}">Fjern øvelsen fra økten</button></div><h3 style="margin:20px 0 6px">Tidligere</h3>${h.length ? `<table>${h.map((x) => `<tr><td>${date(x.date)}</td><td>${setsText(x.sets, x.unit)}</td></tr>`).join('')}</table>` : '<p class="muted">Ikke logget før.</p>'}`); },
+  exMenu: (d) => { const l = curLog(), e = entry(l, d.e), h = historyFor(e.ex, l).slice(-6).reverse(); openSheet(exOf(e.ex).name, `<div class="menu"><button class="btn" data-a="how" data-id="${esc(e.ex)}">Vis teknikk</button><button class="btn" data-a="swapLog" data-e="${e.id}">Bytt øvelse</button><button class="btn" data-a="removeSet" data-e="${e.id}">Fjern siste sett</button><button class="btn bad" data-a="removeLogEx" data-e="${e.id}">Fjern øvelsen fra økten</button></div><h3 style="margin:20px 0 6px">Tidligere</h3>${h.length ? `<table>${h.map((x) => `<tr><td>${date(x.date)}</td><td>${setsText(x.sets, x.unit)}</td></tr>`).join('')}</table>` : '<p class="muted">Ikke logget før.</p>'}`); },
   swapLog: (d) => pickExercise('Bytt til', (id) => {
     const l = curLog(), e = entry(l, d.e), old = e.ex; swap(e, id); e.hint = ''; e.sets.forEach((s) => { if (!s.done) Object.assign(s, { kg: null, reps: null, rir: null }); }); saveLog(l); render();
     const p = store.get('programs', l.programId), s = p?.sessions.find((x) => x.id === l.sessionId);
