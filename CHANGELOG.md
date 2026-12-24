@@ -1,5 +1,11 @@
 # Endringer
 
+## v0.4 beta (2026-12-24)
+
+- Skjemaet lager nå treningsprogram og kostholdsplan med en gang.
+- Oppsummering av planen når skjemaet er ferdig.
+- Har du fylt ut skjemaet før, lages programmet neste gang du åpner appen.
+
 ## v0.3 beta (2026-12-22)
 
 - Ny startside når du hopper over profilen, med snarvei til egen plan.

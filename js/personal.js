@@ -77,20 +77,40 @@ export function personal(x) {
     <div class="menu">${n === pl.current + 1 ? `<button class="btn main" data-a="startPhase">Start fase ${n}</button>` : ''}${n === pl.current && mine ? '<button class="btn" data-a="regen">Lag øktene på nytt fra profilen</button>' : ''}</div>
     <h3 style="margin:20px 0 8px">Økter</h3>${mine || n === pl.current + 1 ? '' : '<p class="muted small">Forslag. Øktene lages på nytt når fasen starter, med vekten og formen du har da.</p>'}<div class="prog" style="margin-top:8px">${q.sessions.map((s) => `<article><div class="ph ${s.color}"><h3>${esc(s.name)}</h3></div><ul>${exList(s)}</ul></article>`).join('')}</div><h3 style="margin:20px 0 0">Hvorfor</h3>${why(P.phaseEvidence(p, f))}`);
   }
+  /** Foreslått start: denne uken hvis minst halvparten av treningsdagene gjenstår, ellers neste mandag. */
+  const soon = (p) => p.days.filter((d) => d >= L.weekday(L.iso())).length >= p.days.length / 2;
+  /** Lager øktene for neste fase og gjør programmet aktivt. */
+  function begin(q, pl, when) {
+    const today = L.iso(), next = clone(pl), g = next.phases[pl.current], prog = make(q, g), a = active(); prog.startDate = L.addDays(L.monday(today), when);
+    Object.assign(g, { from: prog.startDate, programId: prog.id }); next.current = g.n; next.kcalAdj = 0; delete next.adjusted;
+    if (a && !L.logSets(a)) store.remove('logs', a.id); // en påbegynt økt uten sett
+    put(next); activate(prog); return g;
+  }
+  /** Har du en plan, men ikke noe program, lages øktene. Det retter også profiler fylt ut i v0.3 og eldre. */
+  function ensure() {
+    const p = profile(), pl = plan(); if (!store.ready || program() || !p || !pl) return false;
+    const at = pl.current ? { ...pl, current: pl.current - 1 } : pl, from = pl.phases[pl.current - 1]?.from; begin(p, at, soon(p) ? 0 : 7);
+    if (from) { const q = clone(program()), z = clone(plan()); q.startDate = from; z.phases[z.current - 1].from = from; store.put('programs', q); put(z); }
+    return true;
+  }
+  function readySheet(before) {
+    const p = profile(), pl = plan(), f = pl.phases[0], prog = program(), n = P.nutrition(p, f.kind, P.latestWeight(p, body())), stop = P.dietBlocked(p).length, later = prog.startDate > L.iso();
+    openSheet('Planen din er klar', `<p style="margin-top:6px">${esc(P.GOALS[p.goal])}: ${pl.phases.length} faser over ${pl.phases.reduce((a, x) => a + x.weeks, 0)} uker. Du starter med ${esc(f.name.toLowerCase())}${later ? ` mandag ${date(prog.startDate, { day: 'numeric', month: 'long' })}` : ' denne uken'}.</p>
+    <h3 style="margin:20px 0 8px">Treningsprogram</h3><div class="list">${prog.schedule.A.map((d, i) => { const s = prog.sessions.find((y) => y.id === d.id); return s ? `<div class="item"><span class="day">${DAYS[i]}</span><span class="dot ${s.color}"></span><span class="grow">${esc(s.name)}</span><span class="muted small">${s.exercises.length} øvelser</span></div>` : ''; }).join('')}</div>
+    <h3 style="margin:20px 0 8px">Kostholdsplan</h3>${stop ? '<p>Du har oppgitt en helsetilstand som gjør at maten bør planlegges sammen med lege eller klinisk ernæringsfysiolog.</p>' : `<p>${n.kcal} kcal per dag, med ${n.protein} g protein, ${n.carb} g karbo og ${n.fat} g fett. Du får måltider for sju dager og en handleliste.</p>`}
+    <div class="menu"><button class="btn main" data-a="showProgram">Se programmet</button>${stop ? '' : '<button class="btn" data-a="showFood">Se måltidene</button>'}</div>${before ? `<p class="muted small" style="margin-top:14px">${esc(before)} ligger fortsatt under Aktivt program, hvis du vil bytte tilbake.</p>` : ''}`);
+  }
   function startSheet() {
-    const p = profile(), pl = plan(), f = pl.phases[pl.current], today = L.iso(), left = p.days.filter((d) => d >= L.weekday(today)).length, soon = left >= p.days.length / 2, a = active();
+    const p = profile(), pl = plan(), f = pl.phases[pl.current], today = L.iso(), a = active();
     openSheet(`Start fase ${f.n}`, `<form style="margin-top:12px"><p>${esc(f.name)}, ${f.weeks} uker. ${pl.current ? 'Sjekk inn først, så tilpasses fasen.' : 'Programmet du bruker nå blir liggende, og du kan bytte tilbake.'}</p><label class="f">Vekt nå (kg)<input name="kg" inputmode="decimal" value="${esc(fmt(P.latestWeight(p, body())))}"></label>
     ${p.injuries.map((i, j) => `<label class="f">${P.INJURIES[i.area].name}, verste smerte siste uke<select name="pain${j}">${Array.from({ length: 11 }, (_, v) => `<option ${v === i.pain ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}
-    <label class="f">Når starter du?<select name="when"><option value="0" ${soon ? 'selected' : ''}>Denne uken</option><option value="7" ${soon ? '' : 'selected'}>Mandag ${date(L.addDays(L.monday(today), 7))}</option></select></label><button class="btn main">Start fasen</button></form>`, (v) => {
+    <label class="f">Når starter du?<select name="when"><option value="0" ${soon(p) ? 'selected' : ''}>Denne uken</option><option value="7" ${soon(p) ? '' : 'selected'}>Mandag ${date(L.addDays(L.monday(today), 7))}</option></select></label><button class="btn main">Start fasen</button></form>`, (v) => {
       if (a && L.logSets(a)) return err(`Fullfør eller forkast ${a.name} først.`);
       const kg = num(v.kg); if (!(kg >= 40 && kg <= 250)) return err('Skriv vekten i kg, mellom 40 og 250.');
       const q = clone(p), next = clone(pl); q.weight = kg; q.injuries.forEach((i, j) => { i.pain = +v['pain' + j]; if (pl.current) i.fresh = false; });
       next.phases = P.buildPhases(q, { count: q.phases && Math.max(q.phases, pl.current + 1), done: pl.phases.slice(0, pl.current), weight: kg });
-      const g = next.phases[pl.current], prog = make(q, g); prog.startDate = L.addDays(L.monday(today), +v.when);
-      Object.assign(g, { from: prog.startDate, programId: prog.id }); next.current = g.n; next.kcalAdj = 0; delete next.adjusted;
-      if (a) store.remove('logs', a.id); // en påbegynt økt uten sett
       const old = store.get('body', today); store.put('body', { waist: null, ...old, id: today, date: today, kg });
-      put(q); put(next); activate(prog); closeSheet(); go(null, 'idag'); toast(g.kind !== f.kind ? `${g.name} er lagt inn først, på grunn av smertene` : `Fase ${g.n} er i gang`);
+      put(q); const g = begin(q, next, +v.when); closeSheet(); go(null, 'idag'); toast(g.kind !== f.kind ? `${g.name} er lagt inn først, på grunn av smertene` : `Fase ${g.n} er i gang`);
     });
   }
   const sourcesSheet = () => openSheet('Forskningen bak planen', `<p style="margin-top:8px">Planen bygger på disse artiklene i PubMed. Sammendragene er lest, ikke alle artiklene i sin helhet.</p><ul class="src">${links(Object.keys(EVIDENCE))}</ul><h3 style="margin:22px 0 8px">Dette er praktiske valg</h3><p>Forskningen gir ikke noe fasitsvar her:</p><ul class="plain">${PRACTICAL.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p style="margin-top:14px">Planen erstatter ikke lege, fysioterapeut eller ernæringsfysiolog.</p>`);
@@ -141,10 +161,16 @@ export function personal(x) {
       const d = draft(), bad = Object.keys(P.validate(d)); if (bad.length) { ui.tried = true; return setStep(Math.min(...bad.map((k) => FIELD_STEP[k]))); }
       const p = { ...d, id: 'profil' }, pl = plan(), today = L.iso(); put(p); store.remove('settings', 'profil-utkast');
       const old = store.get('body', today); if (old?.kg !== p.weight || (p.waist && old?.waist !== p.waist)) store.put('body', { id: today, date: today, kg: p.weight, waist: p.waist || old?.waist || null });
-      if (pl?.current && !ui.sub?.fresh) { put({ ...pl, swaps: {}, phases: P.buildPhases(p, { count: p.phases && Math.max(p.phases, pl.current), done: pl.phases.slice(0, pl.current), weight: p.weight }) }); toast('Profilen er lagret, og fasene som kommer er oppdatert'); } else put(P.createPlan(p, today));
+      if (pl?.current && !ui.sub?.fresh) { put({ ...pl, swaps: {}, phases: P.buildPhases(p, { count: p.phases && Math.max(p.phases, pl.current), done: pl.phases.slice(0, pl.current), weight: p.weight }) }); toast('Profilen er lagret, og fasene som kommer er oppdatert'); } else {
+        const before = program()?.name, a = active(), busy = a && L.logSets(a); put(P.createPlan(p, today));
+        if (!busy) { begin(p, plan(), soon(p) ? 0 : 7); ui.tried = false; ui.step = 0; go(null, 'program'); return readySheet(before); }
+        toast(`Planen er klar. Fullfør ${a.name}, og start fase 1`);
+      }
       ui.tried = false; ui.step = 0; go(null, 'program');
     },
     phase: (d) => phaseSheet(+d.n), startPhase: startSheet, sources: sourcesSheet,
+    showProgram: () => { closeSheet(); go(null, 'program'); }, showFood: () => { closeSheet(); go(null, 'mat'); },
+    startNow: () => { const q = clone(program()), pl = clone(plan() || {}), f = pl.phases?.[pl.current - 1]; q.startDate = L.monday(L.iso()); store.put('programs', q); if (f?.programId === q.id) { f.from = q.startDate; put(pl); } render(); },
     newPlan: () => { actions.profile(); ui.sub.fresh = true; },
     regen: () => confirmSheet('Lage øktene på nytt?', 'Endringer du har gjort i øktene i denne fasen blir erstattet. Loggen beholdes.', 'Lag på nytt', () => {
       const pl = plan(), f = pl.phases[pl.current - 1], old = clone(store.get('programs', f.programId)), q = make(profile(), f); store.put('programs', { ...q, id: old.id, startDate: old.startDate }); render(); toast('Øktene er laget på nytt', 'Angre', () => { store.put('programs', old); render(); });
@@ -162,5 +188,5 @@ export function personal(x) {
     pfFresh: (d, v, el) => edit((p) => { p.injuries[+d.i].fresh = el.checked; }), pfCleared: (d, v, el) => edit((p) => { p.cleared = el.checked; }),
     pfHealth: (d, v, el) => edit((p) => { p.health = el.checked ? [...p.health, d.v] : p.health.filter((y) => y !== d.v); if (!p.health.length) p.cleared = false; }, true),
   };
-  return { wanted, profileView, planSection, homeCard, phaseEnd, foodView, actions, inputs, changes };
+  return { wanted, ensure, profileView, planSection, homeCard, phaseEnd, foodView, actions, inputs, changes };
 }

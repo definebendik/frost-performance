@@ -192,7 +192,7 @@ export function buildProgram(p, phase, { history = {}, used = [] } = {}) {
 
   // Kondisjon på ledige dager, minst én hviledag. Resten legges etter styrkeøkter.
   const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => !days.includes(d)), slots = free.length > 1 ? free.slice(0, -1) : [];
-  const modes = active.map((i) => INJURIES[i.area].cardio).filter(Boolean), how = (modes[0] || ['gange', 'sykkel', 'løping']).filter((m) => modes.every((x) => x.includes(m))), mode = (how.length ? how : ['sykkel']).join(' eller ');
+  const modes = active.map((i) => INJURIES[i.area].cardio).filter(Boolean), how = (modes[0] || ['gange', 'sykkel', 'løping']).filter((m) => modes.every((x) => x.includes(m))), mode = (how.length ? how : ['sykkel']).join(', ').replace(/, ([^,]+)$/, ' eller $1');
   const each = slots.length ? Math.min(60, Math.max(25, Math.round(k.cardio / slots.length / 5) * 5)) : 0, left = Math.max(0, k.cardio - each * slots.length), after = Math.round(left / days.length / 5) * 5;
   const hard4 = ['helse', 'bygg', 'recomp', 'styrke'].includes(phase.kind) && slots.length > 1 && !heart && !active.length && p.experience !== 'ny';
   const week = [0, 1, 2, 3, 4, 5, 6].map((d) => days.includes(d) ? { type: 'session', id: types[days.indexOf(d)] }

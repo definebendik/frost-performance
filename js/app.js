@@ -64,6 +64,7 @@ function render() {
   dirty = false; today = iso();
   const inLog = ui.sub?.v === 'log' && store.get('logs', ui.sub.id);
   if (ui.sub?.v === 'log' && !inLog) ui.sub = null;
+  me.ensure();
   const p = program();
   if (ui.sub?.v === 'session' && !subSession()) ui.sub = null;
   document.body.classList.toggle('focus', !!ui.sub);
@@ -103,7 +104,7 @@ function homeView(p) {
   const inWeek = logs().filter((l) => l.finished && l.date >= mon && l.date <= L.addDays(mon, 6));
   const sDone = (id) => inWeek.find((l) => l.sessionId === id && l.programId === p.id);
   const plan = p.schedule[type][d], ses = plan.type === 'session' && p.sessions.find((s) => s.id === plan.id);
-  const where = w === null ? DAYS_LONG[d] : `${DAYS_LONG[d]}, uke ${w} av ${p.weeks}${L.isDeload(p, w) ? ' (deload)' : ''}`;
+  const where = w === null || w < 1 ? DAYS_LONG[d] : `${DAYS_LONG[d]}, uke ${w} av ${p.weeks}${L.isDeload(p, w) ? ' (deload)' : ''}`;
   const hero = (c, h, text, btns, art = '', extra = '') => `<div class="hero ${c} art">${art ? `<div class="stage">${art}</div>` : BAR}<div class="wrap"><p>${where}</p><h1 class="${h.length > 11 ? 'long' : ''}">${esc(h)}</h1><p>${text}</p>${extra}<div class="bottom row wrapd">${btns}</div></div></div>`;
   const facts = (...x) => `<dl class="facts">${x.map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`, groups = (es) => [...new Set(es.map((e) => exOf(e.ex).group))].slice(0, 3).join(', ');
   const lead = (es) => { const e = es.find((x) => hasFigure(x.ex)); return e ? fig(e.ex, true) : ''; };
@@ -111,7 +112,7 @@ function homeView(p) {
   if (a) { const all = a.entries.reduce((n, e) => n + e.sets.length, 0), did = L.logSets(a), next = a.entries.filter((e) => e.sets.some((s) => !s.done)); top = hero(a.color || 'green', a.name, next[0] ? `${did ? 'Neste' : 'Først'}: ${esc(exOf(next[0].ex).name)}` : 'Alle sett er gjort.', `<button class="btn grow" data-a="openLog" data-id="${a.id}">${did ? 'Fortsett økten' : 'Kom i gang'}</button>`, lead(next.length ? next : a.entries), facts([`${did} av ${all}`, 'sett gjort'], [a.entries.length, 'øvelser'])); }
   else if (w !== null && w > p.weeks && me.phaseEnd(p)) { const e = me.phaseEnd(p); top = hero('green', 'Fasen er ferdig', esc(e.text), e.btn); }
   else if (w !== null && w > p.weeks) top = hero('green', `${p.name} er ferdig`, `Du har vært gjennom alle ${p.weeks} ukene. Lag neste fase som en kopi, og juster den.`, `<button class="btn" data-a="copyProgram">Lag neste fase</button><button class="btn alt" data-a="programSettings">Endre uke</button>`);
-  else if (w !== null && w < 1) top = hero('grey', p.name, `Starter ${date(L.monday(p.startDate), { weekday: 'long', day: 'numeric', month: 'long' })}.`, `<button class="btn" data-a="programSettings">Endre startuke</button>`);
+  else if (w !== null && w < 1) top = hero('grey', p.name, `Starter ${date(L.monday(p.startDate), { weekday: 'long', day: 'numeric', month: 'long' })}.`, `<button class="btn grow" data-a="startNow">Start denne uken</button>`, lead(p.sessions.flatMap((s) => s.exercises)));
   else if (ses && sDone(ses.id)) top = hero('grey', `${ses.name} er gjort`, `${L.logSets(sDone(ses.id))} sett og ${fmt(L.logVolume(sDone(ses.id)), 0)} kg løftet.`, `<button class="btn" data-a="openLog" data-id="${sDone(ses.id).id}">Se økten</button>`, lead(ses.exercises));
   else if (ses) {
     top = hero(ses.color, ses.name, esc(groups(ses.exercises)), `<button class="btn grow" data-a="start" data-id="${esc(ses.id)}">Start økten</button>`, lead(ses.exercises), facts([ses.exercises.length, 'øvelser'], [ses.exercises.reduce((n, e) => n + (L.isDeload(p, w) ? L.deloadSets(e.sets) : e.sets), 0), 'sett'], ['ca. ' + guess(ses, p.rest), 'minutter']));
