@@ -1,6 +1,6 @@
 # Frost Performance
 
-**Versjon 0.4 beta.** Se [CHANGELOG.md](CHANGELOG.md) for endringer.
+**Versjon 0.5 beta.** Se [CHANGELOG.md](CHANGELOG.md) for endringer.
 
 Personlig treningsapp på norsk, laget for mobilen i gymmet. Ingen abonnement, ingen byggesteg og ingen avhengigheter.
 
@@ -15,7 +15,7 @@ Personlig treningsapp på norsk, laget for mobilen i gymmet. Ingen abonnement, i
 - **Logging**: kg, reps og RIR per sett, supersett (A1/A2), pauseklokke, bytte av øvelse underveis.
 - **Progresjon**: forslag til neste vekt, grafer per øvelse, rekorder, sett per muskelgruppe, vekt og midje.
 - **Program**: rediger økter, øvelser, ukeplan og notater, eller kopier programmet til en ny fase.
-- **Programbibliotek**: Fase 2–9, deload-uke, helkroppsuke og rehab, som kopieres inn når du velger dem.
+- **Programbibliotek**: programmer med ulikt fokus, som V-form, Tunge løft, 30 minutter og Hjemme med hantler, i tillegg til rolige perioder og rehab.
 - **Rutiner**: korte økter som akilles-program og hoftemobilitet, uavhengig av programmet.
 - **Måleenheter**: reps, sekunder, minutter eller meter, også per side.
 - **Sikkerhetskopi**: lagre og hent inn alt som én JSON-fil.
@@ -41,7 +41,6 @@ npm test
 |---|---|
 | `js/library.js` | Øvelsesbibliotek og måleenheter |
 | `js/templates.js` | Programmer og rutiner i kortform |
-| `js/data.js` | Fase 9 |
 | `js/logic.js` | Progresjon, uker og logg, uten DOM |
 | `js/personal.js` | Profil, faseplan og mat på skjermen |
 | `js/planner.js` | Faser, program og kalorier, uten DOM |

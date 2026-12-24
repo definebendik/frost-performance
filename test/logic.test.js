@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';
 import { LIBRARY, GROUPS, UNITS, parse } from '../js/library.js';
-import { fase9 } from '../js/data.js';
+import { fase9 } from './fase9.js';
 import { TEMPLATES, ROUTINES } from '../js/templates.js';
 
 const p = fase9();
@@ -102,4 +102,18 @@ test('deload foreslår rundt 75 % av siste vanlige vekt', () => {
 test('programmer uten A/B har lik uke, og rutiner teller ikke i ukesvolum', () => {
   assert.equal(L.weekType({ ab: false, oddWeek: 'A' }, 2), 'A');
   assert.deepEqual(L.setsPerGroup([log('a', '2026-01-01', 'x', [[1, 8]], { routine: true })], '2026-01-01', '2026-01-07', () => 'g'), []);
+});
+
+test('de ferdige programmene har egne navn og ulikt innhold', () => {
+  assert.equal(new Set(TEMPLATES.map((t) => t.name)).size, TEMPLATES.length);
+  for (const t of TEMPLATES) {
+    assert.ok(!/^fase/i.test(t.name), t.name);
+    const used = new Set(t.schedule.A.filter((d) => d.type === 'session').map((d) => d.id));
+    if (t.id !== 'leggskade') assert.deepEqual([...used].sort(), t.sessions.map((s) => s.id).sort(), t.name);
+  }
+  const main = TEMPLATES.filter((t) => t.kind !== 'Rehab' && t.id !== 'deload'), ex = (t) => new Set(t.sessions.flatMap((s) => s.exercises.map((e) => e.ex)));
+  for (const a of main) for (const b of main) if (a.id < b.id) {
+    const x = ex(a), y = ex(b), both = [...x].filter((i) => y.has(i)).length, share = both / (x.size + y.size - both);
+    assert.ok(share < 0.5, `${a.name} og ${b.name} er for like (${share.toFixed(2)})`);
+  }
 });

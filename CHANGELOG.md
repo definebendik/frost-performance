@@ -1,5 +1,11 @@
 # Endringer
 
+## v0.5 beta (2026-12-24)
+
+- De ferdige programmene har fått nye navn som sier hva de trener.
+- Hvert program har sitt eget fokus, og flere er helt nye.
+- Listen viser antall økter og uker.
+
 ## v0.4 beta (2026-12-24)
 
 - Skjemaet lager nå treningsprogram og kostholdsplan med en gang.

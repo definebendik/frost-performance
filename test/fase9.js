@@ -1,5 +1,5 @@
-// Startprogrammet: Fase 9.
-import { GROUPS, LIBRARY } from './library.js';
+// Fase 9, brukt som eksempelprogram i testene.
+import { GROUPS, LIBRARY } from '../js/library.js';
 
 export { GROUPS, LIBRARY };
 
